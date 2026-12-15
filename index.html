@@ -2258,8 +2258,8 @@ function generatePdf(inv,download){
   const LH=13.78;               // interlínea bloques de dirección (Td -1.722*8)
   const LH_TOT=15.10;           // interlínea bloque de totales (Td -1.888*8)
   const LH_SUP=15.00;           // interlínea ítems gastos suplidos (Td -1.875*8)
-  const BARX=309.10;            // barra TOTAL A COBRAR: x izquierdo
-  const BARW=193.66;            // barra: ancho
+  const BARX=309.30;            // barra TOTAL A COBRAR: x izquierdo
+  const BARW=RX-BARX;           // barra: ancho (termina en el margen derecho RX)
   const BARH=11.20;             // barra: alto
   const BAR_TXT_OFFSET=8.90;    // baseline texto dentro de barra (desde el top del rect)
   const GAP_LINE_SUP=32.03;     // gap de línea-separadora a título GASTOS SUPLIDOS
@@ -2275,9 +2275,10 @@ function generatePdf(inv,download){
   doc.text(fmtLongDate(inv.date), RX, 90.08, {align:"right"});
   doc.text("Nº Factura: "+(inv.number||""), RX, 103.86, {align:"right"});
 
-  // --- Logo (caja 3cm × 2.5cm = 83.94 × 68.97 pt, origen x=95.05 y=82.69) ---
+  // --- Logo (medido sobre la plantilla 0163: borde izquierdo en el margen EX,
+  //     tinta de 94.65→191.15 × 87.40→151.90 pt) ---
   const logoSrc = s.logoImg || (typeof LOGO_DATAURL!=="undefined" ? LOGO_DATAURL : null);
-  const boxX=95.05, boxY=82.69, boxW=83.94, boxH=68.97;
+  const boxX=EX, boxY=87.40, boxW=96.50, boxH=64.50;
   if(logoSrc){
     try{
       const pr=doc.getImageProperties(logoSrc);
@@ -2311,7 +2312,7 @@ function generatePdf(inv,download){
   drawHLine(EX, RX, 357.30);
 
   // --- Cabecera tabla CONCEPTO / IMPORTE (9pt Regular, y=392.08) ---
-  reg(); FS(9);
+  bold(); FS(9);
   doc.text("CONCEPTO", EX, 392.08);
   doc.text("IMPORTE", RX, 392.08, {align:"right"});
 
@@ -2349,7 +2350,7 @@ function generatePdf(inv,download){
   rowAt("IVA ("+ivaRatePdf+"%)", eur(c.iva), T0+15.11);
   rowAt("Retención IRPF ("+irpfRatePdf+"%)", eur(c.irpf), T0+30.21);
   const TOTAL_Y=T0+45.32;
-  rowAt("TOTAL", eur(totalSinSup), TOTAL_Y);
+  bold(); rowAt("TOTAL", eur(totalSinSup), TOTAL_Y); reg();
 
   // --- Línea 3 (solo columna derecha, 0.25pt) + Gastos suplidos (condicionales) ---
   const sup=inv.suplidos||[];
@@ -2381,19 +2382,16 @@ function generatePdf(inv,download){
   doc.rect(BARX, barRectY, BARW, BARH, "F");
   doc.setTextColor(255,255,255); bold(); FS(9);
   doc.text("TOTAL A COBRAR", LBX, barRectY+BAR_TXT_OFFSET);
-  doc.text(eur(c.total), RX, barRectY+BAR_TXT_OFFSET, {align:"right"});
+  doc.text(eur(c.total), RX-2.32, barRectY+BAR_TXT_OFFSET, {align:"right"});
 
   // --- Vencimiento + IBAN (7pt; baselines 734.36 / 745.63) ---
   setInk(); reg(); FS(7);
   doc.text("VENCIMIENTO: "+(inv.venc||s.venc||""), EX, 734.36);
-  const ibanPre="A ingresar en cta. corriente nº ";
-  const ibanPreW=doc.getTextWidth(ibanPre);
-  doc.text(ibanPre, EX, 745.63);
-  bold(); doc.text(s.iban||"", EX+ibanPreW, 745.63);
+  doc.text("A ingresar en cta. corriente nº "+(s.iban||""), EX, 745.63);
 
-  // --- Pie (7pt Regular, centrado en bloque derecho, y=795.63) ---
-  reg(); FS(7); setInk();
-  doc.text(s.footer||"", 299.66, 795.63);
+  // --- Pie (7pt Bold, alineado al margen derecho RX, y=795.63) ---
+  bold(); FS(7); setInk();
+  doc.text(s.footer||"", RX, 795.63, {align:"right"});
 
   const fname=invoiceFileName(inv);
   if(download) doc.save(fname);
