@@ -812,6 +812,7 @@ tbody td:last-child{padding-left:4px;padding-right:10px}
         <div class="field"><label>Fecha</label><input id="q_date" type="date"></div>
       </div>
       <div class="field"><label>Título del presupuesto</label><input id="q_title" placeholder="Ej. Identidad visual y web corporativa"></div>
+      <div class="field"><label>Consideraciones previas <span style="text-transform:none;font-weight:400;color:var(--faint)">· opcional</span></label><textarea id="q_notes" rows="4" placeholder="Alcance, plazos, qué incluye y qué no, condiciones…"></textarea></div>
       <div class="grid2">
         <div class="field"><label>Nombre de cliente</label><input id="q_cliName" list="clientsList" autocomplete="off" oninput="onQuoteClient(this.value)" placeholder="Empieza a escribir…"></div>
         <div class="field"><label>CIF / NIF cliente</label><input id="q_cliCif" placeholder="B00000000"></div>
@@ -2240,7 +2241,7 @@ function sanitizeImport(d){
       clientName:str(q.clientName,200), clientCif:str(q.clientCif,40),
       clientStreet:str(q.clientStreet,200), clientNumber:str(q.clientNumber,40),
       clientCp:str(q.clientCp,20), clientCity:str(q.clientCity,100), clientCountry:str(q.clientCountry,100),
-      validity:str(q.validity,60), items:itemArr(q.items), ivaRate:numOr(q.ivaRate,DEFAULTS.settings.iva) });
+      validity:str(q.validity,60), notes:str(q.notes,5000), items:itemArr(q.items), ivaRate:numOr(q.ivaRate,DEFAULTS.settings.iva) });
   });
   (Array.isArray(d.invoices)?d.invoices:[]).forEach(i=>{
     if(!i || typeof i!=="object" || !dateOk(i.date)){ skipped.inv++; return; }
@@ -2379,12 +2380,39 @@ function generatePdf(inv,download,kind){
   drawHLine(EX, RX, 357.30);
 
   // --- Presupuesto: título en la posición de la cabecera; la tabla baja debajo ---
+  // y "Consideraciones previas" (opcional) entre el título y la tabla
   let HDR_Y=392.08;
-  if(isQuote && (inv.title||"").trim()){
-    bold(); FS(9);
-    const tl=doc.splitTextToSize(String(inv.title).trim().toUpperCase(), RX-EX);
-    tl.forEach((ln,i)=>doc.text(ln, EX, 392.08 + i*LH));
-    HDR_Y = 392.08 + (tl.length-1)*LH + 28;
+  if(isQuote){
+    let cy=392.08, used=false;
+    const pageBreak=()=>{ doc.addPage(); setInk(); cy=90; };
+    if((inv.title||"").trim()){
+      bold(); FS(9);
+      const tl=doc.splitTextToSize(String(inv.title).trim().toUpperCase(), RX-EX);
+      tl.forEach((ln,i)=>{ if(i) cy+=LH; doc.text(ln, EX, cy); });
+      used=true;
+    }
+    if((inv.notes||"").trim()){
+      if(used) cy+=28;
+      if(cy>740) pageBreak();
+      bold(); FS(9); doc.text("CONSIDERACIONES PREVIAS", EX, cy);
+      reg(); FS(8);
+      cy+=17.84;
+      let first=true;
+      String(inv.notes).replace(/\s+$/,"").split("\n").forEach(par=>{
+        const lines=par.trim()? doc.splitTextToSize(par.trim(), RX-EX) : [""];
+        lines.forEach(ln=>{
+          if(!first) cy+=LH;
+          if(cy>760){ pageBreak(); reg(); FS(8); }
+          if(ln) doc.text(ln, EX, cy);
+          first=false;
+        });
+      });
+      used=true;
+    }
+    if(used){
+      HDR_Y=cy+28;
+      if(HDR_Y>720){ doc.addPage(); setInk(); HDR_Y=90; }
+    }
   }
 
   // --- Cabecera tabla CONCEPTO / IMPORTE (9pt Bold, y=392.08) ---
@@ -2509,6 +2537,7 @@ function openQuoteForm(id){
   set("q_num", q? (q.number||"") : suggestQuoteNumber());
   set("q_date", q? q.date : new Date().toISOString().slice(0,10));
   set("q_title", q? (q.title||"") : "");
+  set("q_notes", q? (q.notes||"") : "");
   set("q_cliName", q? (q.clientName||"") : "");
   set("q_cliCif", q? (q.clientCif||"") : "");
   set("q_cliStreet", q? (q.clientStreet||"") : "");
@@ -2574,7 +2603,7 @@ function saveQuote(thenPdf){
     const dup=DB.quotes.find(x=>x.id!==quoteEditingId && String(x.number||"").trim()===number);
     if(dup && !confirm("Ya existe el presupuesto nº "+number+". ¿Guardar igualmente?")) return;
   }
-  const data={ number, date, title:v("q_title"),
+  const data={ number, date, title:v("q_title"), notes:document.getElementById("q_notes").value.replace(/\s+$/,""),
     clientName:v("q_cliName").toUpperCase(), clientCif:v("q_cliCif"),
     clientStreet:v("q_cliStreet"), clientNumber:v("q_cliNumber"), clientCp:v("q_cliCp"),
     clientCity:v("q_cliCity"), clientCountry:v("q_cliCountry"),
