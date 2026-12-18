@@ -673,6 +673,9 @@ tbody td:last-child{padding-left:4px;padding-right:10px}
 .item .ip{width:130px;border-left:.5px solid var(--border);text-align:right;font-weight:700}
 .item input:focus{background:var(--bg)}
 .item .idel{width:40px;color:var(--hint);flex:none;border-left:.5px solid var(--border)}
+.item .ih{width:120px;flex:none;border-right:.5px solid var(--border);font-weight:700}
+.item .ipt{width:150px;border-left:.5px solid var(--border);text-align:right}
+.qnotes{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;line-height:1.55}
 .item .idel:hover{color:var(--coral)}
 .additem{font-size:12.5px;font-weight:700;color:var(--muted);padding:8px 2px}.additem:hover{color:var(--text)}
 .totbox{border:.5px solid var(--border);border-radius:12px;padding:14px 16px;margin-top:8px;background:var(--bg)}
@@ -816,8 +819,12 @@ tbody td:last-child{padding-left:4px;padding-right:10px}
         <div class="field"><label>Nº de presupuesto</label><input id="q_num" placeholder="P-0001"></div>
         <div class="field"><label>Fecha</label><input id="q_date" type="date"></div>
       </div>
-      <div class="field"><label>Título del presupuesto</label><input id="q_title" placeholder="Ej. Identidad visual y web corporativa"></div>
-      <div class="field"><label>Consideraciones previas <span style="text-transform:none;font-weight:400;color:var(--faint)">· opcional</span></label><textarea id="q_notes" rows="4" placeholder="Alcance, plazos, qué incluye y qué no, condiciones…"></textarea></div>
+      <div class="field"><label>Título del presupuesto</label><input id="q_title" placeholder="Ej. Carta de Restaurante"></div>
+      <div class="field"><label>Subtítulo <span style="text-transform:none;font-weight:400;color:var(--faint)">· opcional</span></label><input id="q_subtitle" placeholder="Ej. Sistema de carta, carta principal y cartas adicionales"></div>
+      <div class="field"><label>Descripción del proyecto <span style="text-transform:none;font-weight:400;color:var(--faint)">· opcional · alcance, calendario…</span></label>
+        <textarea id="q_notes" rows="9" class="qnotes" placeholder="## ALCANCE DEL PROYECTO&#10;### Sistema y diseño de la carta principal&#10;- Maquetación de la carta principal…&#10;- Incluye 2 rondas de cambios.&#10;&#10;## CALENDARIO DE TRABAJO&#10;**Fecha de inicio:** 14-15 de diciembre"></textarea>
+        <div class="hint" style="margin-top:6px">Formato: <b>## </b>título de sección · <b>### </b>subtítulo · <b>- </b>viñeta · <b>**Etiqueta:**</b> texto en negrita al inicio de línea. Cada sección nueva lleva una línea separadora.</div>
+      </div>
       <div class="grid2">
         <div class="field"><label>Nombre de cliente</label><input id="q_cliName" list="clientsList" autocomplete="off" oninput="onQuoteClient(this.value)" placeholder="Empieza a escribir…"></div>
         <div class="field"><label>CIF / NIF cliente</label><input id="q_cliCif" placeholder="B00000000"></div>
@@ -836,9 +843,15 @@ tbody td:last-child{padding-left:4px;padding-right:10px}
       </div>
 
       <div class="field">
-        <label>Conceptos</label>
+        <label>Conceptos <span style="text-transform:none;font-weight:400;color:var(--faint)">· encabezado opcional (p. ej. «Proyecto 1:»), descripción e importe</span></label>
         <div class="items" id="qItemsBox"></div>
         <button class="additem" onclick="addQuoteItem()">+ Añadir concepto</button>
+      </div>
+
+      <div class="field">
+        <label>Adicionales <span style="text-transform:none;font-weight:400;color:var(--faint)">· opcional, no suman al total (p. ej. «50,00 € / pieza»)</span></label>
+        <div class="items" id="qExtrasBox"></div>
+        <button class="additem" onclick="addQuoteExtra()">+ Añadir adicional</button>
       </div>
 
       <div class="grid2">
@@ -847,6 +860,9 @@ tbody td:last-child{padding-left:4px;padding-right:10px}
       </div>
 
       <div class="totbox" id="qTotals"></div>
+
+      <div class="field" style="margin-top:16px;margin-bottom:0"><label>Términos del contrato <span style="text-transform:none;font-weight:400;color:var(--faint)">· una línea por término; tras « / » va la traducción en cursiva</span></label>
+        <textarea id="q_terms" rows="6"></textarea></div>
     </div>
     <div class="mfoot">
       <button class="btn" onclick="closeQuoteForm()">Cancelar</button>
@@ -2261,7 +2277,10 @@ function sanitizeImport(d){
       clientName:str(q.clientName,200), clientCif:str(q.clientCif,40),
       clientStreet:str(q.clientStreet,200), clientNumber:str(q.clientNumber,40),
       clientCp:str(q.clientCp,20), clientCity:str(q.clientCity,100), clientCountry:str(q.clientCountry,100),
-      validity:str(q.validity,60), notes:str(q.notes,5000), items:itemArr(q.items),
+      validity:str(q.validity,60), notes:str(q.notes,20000), subtitle:str(q.subtitle,300),
+      terms:(typeof q.terms==="string"? q.terms.slice(0,10000) : undefined),
+      extras:(Array.isArray(q.extras)?q.extras:[]).slice(0,100).map(x=>({concept:str(x&&x.concept,500), price:str(x&&x.price,60)})),
+      items:(Array.isArray(q.items)?q.items:[]).slice(0,200).map(it=>({title:str(it&&it.title,120), concept:str(it&&it.concept,500), price:numOr(it&&it.price,0)})),
       status:(["pending","approved","rejected"].includes(q.status)? q.status : "pending"), ivaRate:numOr(q.ivaRate,DEFAULTS.settings.iva) });
   });
   (Array.isArray(d.invoices)?d.invoices:[]).forEach(i=>{
@@ -2288,6 +2307,7 @@ function sanitizeImport(d){
   const S={};
   ["name","id","addr","iban","venc","footer","logo1","logo2","street","number","cp","city","email","phone","web","fileBrand"]
     .forEach(k=>{ if(typeof si[k]==="string") S[k]=si[k].slice(0,500); });
+  if(typeof si.quoteTerms==="string") S.quoteTerms=si.quoteTerms.slice(0,10000);
   if(si.iva!=null) S.iva=numOr(si.iva,DEFAULTS.settings.iva);
   if(si.irpf!=null) S.irpf=numOr(si.irpf,DEFAULTS.settings.irpf);
   // logoImg solo si es una data-URL de imagen válida; si no, se descarta
@@ -2320,14 +2340,13 @@ function ensureFonts(doc){
   doc.addFileToVFS("HN.ttf",FONT_SANS); doc.addFont("HN.ttf","HN","normal");
   doc.addFileToVFS("HNB.ttf",FONT_SANS_BOLD); doc.addFont("HNB.ttf","HN","bold");
 }
-function generatePdf(inv,download,kind){
-  const isQuote = kind==="quote";
+function generatePdf(inv,download){
   const jsPDF = (window.jspdf && window.jspdf.jsPDF) || window._jsPDF;
   if(!jsPDF){
     toast("Cargando motor PDF…");
     const s=document.createElement("script");
     s.src="https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js";
-    s.onload=()=>generatePdf(inv,download,kind);
+    s.onload=()=>generatePdf(inv,download);
     s.onerror=()=>toast("No se pudo cargar el motor de PDF (¿sin conexión?)");
     document.head.appendChild(s);
     return;
@@ -2362,7 +2381,7 @@ function generatePdf(inv,download,kind){
   // --- Fecha y Nº factura (8pt Regular, alineados a la derecha) ---
   reg(); FS(8);
   doc.text(fmtLongDate(inv.date), RX, 90.08, {align:"right"});
-  doc.text((isQuote?"Nº Presupuesto: ":"Nº Factura: ")+(inv.number||""), RX, 103.86, {align:"right"});
+  doc.text("Nº Factura: "+(inv.number||""), RX, 103.86, {align:"right"});
 
   // --- Logo (medido sobre la plantilla 0163: borde izquierdo en el margen EX,
   //     tinta de 94.65→191.15 × 87.40→151.90 pt) ---
@@ -2400,41 +2419,7 @@ function generatePdf(inv,download,kind){
   // --- Línea separadora 1 (full width, 0.25pt, y=357.30) ---
   drawHLine(EX, RX, 357.30);
 
-  // --- Presupuesto: título en la posición de la cabecera; la tabla baja debajo ---
-  // y "Consideraciones previas" (opcional) entre el título y la tabla
   let HDR_Y=392.08;
-  if(isQuote){
-    let cy=392.08, used=false;
-    const pageBreak=()=>{ doc.addPage(); setInk(); cy=90; };
-    if((inv.title||"").trim()){
-      bold(); FS(9);
-      const tl=doc.splitTextToSize(String(inv.title).trim().toUpperCase(), RX-EX);
-      tl.forEach((ln,i)=>{ if(i) cy+=LH; doc.text(ln, EX, cy); });
-      used=true;
-    }
-    if((inv.notes||"").trim()){
-      if(used) cy+=28;
-      if(cy>740) pageBreak();
-      bold(); FS(9); doc.text("CONSIDERACIONES PREVIAS", EX, cy);
-      reg(); FS(8);
-      cy+=17.84;
-      let first=true;
-      String(inv.notes).replace(/\s+$/,"").split("\n").forEach(par=>{
-        const lines=par.trim()? doc.splitTextToSize(par.trim(), RX-EX) : [""];
-        lines.forEach(ln=>{
-          if(!first) cy+=LH;
-          if(cy>760){ pageBreak(); reg(); FS(8); }
-          if(ln) doc.text(ln, EX, cy);
-          first=false;
-        });
-      });
-      used=true;
-    }
-    if(used){
-      HDR_Y=cy+28;
-      if(HDR_Y>720){ doc.addPage(); setInk(); HDR_Y=90; }
-    }
-  }
 
   // --- Cabecera tabla CONCEPTO / IMPORTE (9pt Bold, y=392.08) ---
   bold(); FS(9);
@@ -2473,18 +2458,12 @@ function generatePdf(inv,download,kind){
   const T0=line2Y+31.85;
   rowAt("Base Imponible", eur(c.sub), T0);
   rowAt("IVA ("+ivaRatePdf+"%)", eur(c.iva), T0+15.11);
-  let TOTAL_Y;
-  if(isQuote){
-    // sin retención: el total va directo en la barra
-    TOTAL_Y=T0+15.11;
-  } else {
-    rowAt("Retención IRPF ("+irpfRatePdf+"%)", eur(c.irpf), T0+30.21);
-    TOTAL_Y=T0+45.32;
-    bold(); rowAt("TOTAL", eur(totalSinSup), TOTAL_Y); reg();
-  }
+  rowAt("Retención IRPF ("+irpfRatePdf+"%)", eur(c.irpf), T0+30.21);
+  const TOTAL_Y=T0+45.32;
+  bold(); rowAt("TOTAL", eur(totalSinSup), TOTAL_Y); reg();
 
   // --- Línea 3 (solo columna derecha, 0.25pt) + Gastos suplidos (condicionales) ---
-  const sup=isQuote? [] : (inv.suplidos||[]);
+  const sup=inv.suplidos||[];
   const LINE3_Y=TOTAL_Y+25.33;
   let lastContentY=TOTAL_Y;
 
@@ -2512,23 +2491,19 @@ function generatePdf(inv,download,kind){
   doc.setFillColor(...INK);
   doc.rect(BARX, barRectY, BARW, BARH, "F");
   doc.setTextColor(255,255,255); bold(); FS(9);
-  doc.text(isQuote?"TOTAL PRESUPUESTO":"TOTAL A COBRAR", LBX, barRectY+BAR_TXT_OFFSET);
+  doc.text("TOTAL A COBRAR", LBX, barRectY+BAR_TXT_OFFSET);
   doc.text(eur(c.total), RX-2.32, barRectY+BAR_TXT_OFFSET, {align:"right"});
 
   // --- Vencimiento + IBAN (7pt; baselines 734.36 / 745.63) ---
   setInk(); reg(); FS(7);
-  if(isQuote){
-    if((inv.validity||"").trim()) doc.text("VALIDEZ DEL PRESUPUESTO: "+inv.validity.trim(), EX, 734.36);
-  } else {
-    doc.text("VENCIMIENTO: "+(inv.venc||s.venc||""), EX, 734.36);
-    doc.text("A ingresar en cta. corriente nº "+(s.iban||""), EX, 745.63);
-  }
+  doc.text("VENCIMIENTO: "+(inv.venc||s.venc||""), EX, 734.36);
+  doc.text("A ingresar en cta. corriente nº "+(s.iban||""), EX, 745.63);
 
   // --- Pie (7pt Bold, alineado al margen derecho RX, y=795.63) ---
   bold(); FS(7); setInk();
   doc.text(s.footer||"", RX, 795.63, {align:"right"});
 
-  const fname=isQuote? quoteFileName(inv) : invoiceFileName(inv);
+  const fname=invoiceFileName(inv);
   if(download) doc.save(fname);
   return doc;
 }
@@ -2558,7 +2533,9 @@ function openQuoteForm(id){
   set("q_num", q? (q.number||"") : suggestQuoteNumber());
   set("q_date", q? q.date : new Date().toISOString().slice(0,10));
   set("q_title", q? (q.title||"") : "");
+  set("q_subtitle", q? (q.subtitle||"") : "");
   set("q_notes", q? (q.notes||"") : "");
+  set("q_terms", q && q.terms!=null ? q.terms : (DB.settings.quoteTerms!=null ? DB.settings.quoteTerms : DEFAULT_QUOTE_TERMS));
   set("q_cliName", q? (q.clientName||"") : "");
   set("q_cliCif", q? (q.clientCif||"") : "");
   set("q_cliStreet", q? (q.clientStreet||"") : "");
@@ -2571,7 +2548,9 @@ function openQuoteForm(id){
   set("q_status", q? (q.status||"pending") : "pending");
   const box=document.getElementById("qItemsBox"); box.innerHTML="";
   const items=q && q.items && q.items.length ? q.items : [{concept:"",price:""}];
-  items.forEach(it=>addQuoteItem(it.concept,it.price));
+  items.forEach(it=>addQuoteItem(it.concept,it.price,it.title||""));
+  document.getElementById("qExtrasBox").innerHTML="";
+  (q && q.extras || []).forEach(x=>addQuoteExtra(x.concept,x.price));
   recalcQuote();
   document.getElementById("quoteOverlay").classList.add("open");
 }
@@ -2586,10 +2565,11 @@ function onQuoteClient(v){
   document.getElementById("q_cliCity").value=c.city;
   document.getElementById("q_cliCountry").value=c.country;
 }
-function addQuoteItem(concept="",price=""){
+function addQuoteItem(concept="",price="",title=""){
   const box=document.getElementById("qItemsBox");
   const row=document.createElement("div"); row.className="item";
-  row.innerHTML=`<input class="ic" placeholder="Concepto" value="${escapeHtml(concept)}">
+  row.innerHTML=`<input class="ih" placeholder="Proyecto ${box.children.length+1}:" value="${escapeHtml(title)}">
+    <input class="ic" placeholder="Descripción del concepto" value="${escapeHtml(concept)}">
     <input class="ip num" inputmode="decimal" placeholder="0,00" value="${price!==""&&price!=null?escapeHtml(String(price)):""}">
     <button class="idel" title="Quitar" onclick="this.parentElement.remove();recalcQuote()">✕</button>`;
   row.querySelectorAll("input").forEach(inp=>inp.addEventListener("input",recalcQuote));
@@ -2598,9 +2578,24 @@ function addQuoteItem(concept="",price=""){
 }
 function readQuoteItems(){
   return [...document.querySelectorAll("#qItemsBox .item")].map(r=>({
+    title:r.querySelector(".ih").value.trim(),
     concept:r.querySelector(".ic").value.trim(),
     price:r.querySelector(".ip").value
-  })).filter(it=>it.concept!=="" || parseNum(it.price)!==0);
+  })).filter(it=>it.concept!=="" || it.title!=="" || parseNum(it.price)!==0);
+}
+function addQuoteExtra(concept="",price=""){
+  const box=document.getElementById("qExtrasBox");
+  const row=document.createElement("div"); row.className="item";
+  row.innerHTML=`<input class="ic" placeholder="Ej. Ilustración (si fuera necesaria)" value="${escapeHtml(concept)}">
+    <input class="ipt" placeholder="50,00 € / pieza" value="${escapeHtml(price||"")}">
+    <button class="idel" title="Quitar" onclick="this.parentElement.remove()">✕</button>`;
+  box.appendChild(row);
+}
+function readQuoteExtras(){
+  return [...document.querySelectorAll("#qExtrasBox .item")].map(r=>({
+    concept:r.querySelector(".ic").value.trim(),
+    price:r.querySelector(".ipt").value.trim()
+  })).filter(x=>x.concept!=="" || x.price!=="");
 }
 function quoteIvaRate(){
   const v=document.getElementById("q_iva").value.trim();
@@ -2625,7 +2620,10 @@ function saveQuote(thenPdf){
     const dup=DB.quotes.find(x=>x.id!==quoteEditingId && String(x.number||"").trim()===number);
     if(dup && !confirm("Ya existe el presupuesto nº "+number+". ¿Guardar igualmente?")) return;
   }
-  const data={ number, date, title:v("q_title"), notes:document.getElementById("q_notes").value.replace(/\s+$/,""),
+  const terms=document.getElementById("q_terms").value.replace(/\s+$/,"");
+  DB.settings.quoteTerms=terms;   // los últimos términos usados pasan a ser los de por defecto
+  const data={ number, date, title:v("q_title"), subtitle:v("q_subtitle"), notes:document.getElementById("q_notes").value.replace(/\s+$/,""),
+    extras:readQuoteExtras(), terms,
     clientName:v("q_cliName").toUpperCase(), clientCif:v("q_cliCif"),
     clientStreet:v("q_cliStreet"), clientNumber:v("q_cliNumber"), clientCp:v("q_cliCp"),
     clientCity:v("q_cliCity"), clientCountry:v("q_cliCountry"),
@@ -2637,7 +2635,7 @@ function saveQuote(thenPdf){
   selYear=yearOf(q.date); selQuarter=null;
   tblKind="quo"; tablePage=1;
   render();
-  if(thenPdf) generatePdf(quoteDoc(q),true,"quote");
+  if(thenPdf) generateQuotePdf(q,true);
   closeQuoteForm();
   toast(thenPdf?"Presupuesto guardado · generando PDF…":"Presupuesto guardado");
 }
@@ -2647,10 +2645,10 @@ function delQuote(id){
     DB.quotes=DB.quotes.filter(x=>x.id!==id); save(); render(); toast("Presupuesto eliminado");
   }
 }
-function downloadQuote(id){ const q=DB.quotes.find(x=>x.id===id); if(q) generatePdf(quoteDoc(q),true,"quote"); }
+function downloadQuote(id){ const q=DB.quotes.find(x=>x.id===id); if(q) generateQuotePdf(q,true); }
 function previewQuote(id){
   const q=DB.quotes.find(x=>x.id===id); if(!q) return;
-  const doc=generatePdf(quoteDoc(q),false,"quote"); if(!doc) return;
+  const doc=generateQuotePdf(q,false); if(!doc) return;
   openExpPdfViewer({name:quoteFileName(q), data:doc.output("datauristring")});
 }
 function renderQuoteTable(effYear, effQuarter, q){
@@ -2703,6 +2701,206 @@ function renderQuoteTable(effYear, effQuarter, q){
   });
   html+="</tbody></table>";
   tw.innerHTML=html;
+}
+const DEFAULT_QUOTE_TERMS=[
+  "El presupuesto se calcula en Euros (€). / The budget is calculated in Euros (€).",
+  "Pago: 50% al confirmar el proyecto y 50% tras la entrega final, salvo acuerdo distinto. / Payment: 50% upon project confirmation, 50% after final delivery, unless otherwise agreed.",
+  "Plazo de pago: Máximo de 60 días entre empresas y autónomos, según la Ley 3/2004. / Payment deadline: Maximum of 60 days between companies and freelancers (Law 3/2004).",
+  "Cancelación: El cliente debe pagar los costes incurridos hasta la fecha, incluyendo honorarios, investigaciones y bocetos. / Cancellation: The client must pay all costs incurred, including fees, research, and sketches.",
+  "Retrasos: Se podrán aplicar intereses de demora según la normativa vigente. / Late payments: Interest may be applied according to applicable regulations."
+].join("\n");
+// "## " sección · "### " subtítulo · "- " viñeta · "**Etiqueta:** texto" · resto párrafo.
+// Notas antiguas sin secciones se muestran bajo "CONSIDERACIONES PREVIAS".
+function parseQuoteNotes(txt){
+  const lines=String(txt||"").replace(/\r/g,"").split("\n");
+  if(!lines.some(l=>/^\s*##\s+\S/.test(l)) && lines.some(l=>l.trim())) lines.unshift("## Consideraciones previas");
+  const out=[];
+  lines.forEach(raw=>{
+    const l=raw.trim(); if(!l) return;
+    let m;
+    if((m=l.match(/^###\s+(.*)$/))) out.push({t:"sub",text:m[1].trim()});
+    else if((m=l.match(/^##\s+(.*)$/))) out.push({t:"title",text:m[1].trim().toUpperCase()});
+    else if((m=l.match(/^[-•*]\s+(.*)$/))) out.push({t:"bullet",text:m[1].trim()});
+    else if((m=l.match(/^\*\*(.+?)\*\*\s*(.*)$/))) out.push({t:"label",label:m[1].trim(),text:m[2].trim()});
+    else out.push({t:"para",text:l});
+  });
+  return out;
+}
+function fmtEurGrouped(n){
+  const v=Math.round((n||0)*100)/100, neg=v<0, a=Math.abs(v).toFixed(2).split(".");
+  return (neg?"-":"")+a[0].replace(/\B(?=(\d{3})+(?!\d))/g,".")+","+a[1]+" €";
+}
+function fmtLongDateDe(dateStr){ const d=new Date(dateStr+"T00:00"); return d.getDate()+" de "+MESES[d.getMonth()]+" de "+d.getFullYear(); }
+function generateQuotePdf(q,download){
+  const jsPDF = (window.jspdf && window.jspdf.jsPDF) || window._jsPDF;
+  if(!jsPDF){
+    toast("Cargando motor PDF…");
+    const sc=document.createElement("script");
+    sc.src="https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js";
+    sc.onload=()=>generateQuotePdf(q,download);
+    sc.onerror=()=>toast("No se pudo cargar el motor de PDF (¿sin conexión?)");
+    document.head.appendChild(sc);
+    return;
+  }
+  const doc=new jsPDF({unit:"pt",format:"a4",compress:true});
+  ensureFonts(doc);
+  const s=DB.settings, c=calc(quoteDoc(q));
+  // Medidas tomadas de EST.BOL_Presupuesto_ANSON+BONET.pdf (pt, origen arriba-izquierda)
+  const TXT=[41,39,36], LNC=[27,28,26], GREY=[124,138,138];
+  const X1=95, R1=500.97;                 // página de descripción
+  const X2=93.68, R2=499.65;              // bloque de conceptos
+  const FOOT_Y=782.23, CONT_TOP=217;      // pie · línea superior en páginas de continuación
+  const reg=()=>doc.setFont("HN","normal"), bold=()=>doc.setFont("HN","bold");
+  const ital=()=>doc.setFont("helvetica","italic");
+  const FS=n=>doc.setFontSize(n), ink=col=>doc.setTextColor(...col);
+  const hline=(x1,x2,yy,w)=>{ doc.setDrawColor(...LNC); doc.setLineWidth(w||0.25); doc.line(x1,yy,x2,yy); };
+  const logoSrc = s.logoImg || (typeof LOGO_DATAURL!=="undefined" ? LOGO_DATAURL : null);
+  const frame=()=>{   // logo, fecha (y nº) y pie en cada página
+    if(logoSrc){
+      try{ const pr=doc.getImageProperties(logoSrc), r1=Math.min(96.5/pr.width, 64.5/pr.height);
+        doc.addImage(logoSrc, pr.fileType||"PNG", X1, 87.40, pr.width*r1, pr.height*r1); }catch(e){}
+    }
+    ink(TXT); reg(); FS(8);
+    doc.text(fmtLongDateDe(q.date), R1, 94.22, {align:"right"});
+    if((q.number||"").trim()) doc.text("Nº Presupuesto: "+q.number.trim(), R1, 108.0, {align:"right"});
+    // el pie de la plantilla lleva +0.077pt de espaciado entre letras
+    bold(); FS(6); ink(TXT);
+    // orden y separadores de la plantilla: web | teléfono | email
+    const parts=[s.web,s.phone,s.email].map(v=>(v||"").trim()).filter(Boolean);
+    const ft=parts.length? parts.join(" | ") : String(s.footer||"").replace(/\s*\|\s*/g," | ").trim(), fcs=0.077;
+    doc.text(ft, R1-(doc.getTextWidth(ft)+fcs*Math.max(ft.length-1,0)), FOOT_Y, {charSpace:fcs});
+  };
+  const newPage=()=>{ doc.addPage(); frame(); };
+  frame();
+
+  // --- Cliente / título / subtítulo (9pt bold, interlínea 10.8) ---
+  bold(); FS(9); ink(TXT);
+  let hy=199.81;
+  [ (q.clientName||"").trim(), (q.title||"").trim(), (q.subtitle||"").trim() ].filter(Boolean)
+    .forEach(t=>{ doc.splitTextToSize(t, R1-95.05).forEach(ln=>{ doc.text(ln, 95.05, hy); hy+=10.8; }); });
+  const TOP1=Math.max(245.12, hy+12.91);
+  hline(X1, R1, TOP1);
+
+  // --- Descripción: secciones, subtítulos, viñetas (7.58pt, interlínea 9, bloques a 18) ---
+  const blocks=parseQuoteNotes(q.notes);
+  const FSD=7.58, LD=9, GAP=18, BUL_X=109.17, BUL_TX=117.68, PAGE_BOTTOM=752;
+  let y=null, prev=null;
+  const ensure=need=>{ if(y+need>PAGE_BOTTOM){ newPage(); y=CONT_TOP+29.4; return true; } return false; };
+  blocks.forEach(b=>{
+    if(y===null) y=TOP1+29.4;
+    else if(b.t==="title"){
+      const lineY=y+28.51;
+      if(lineY+33.37>PAGE_BOTTOM){ newPage(); y=CONT_TOP+29.4; }
+      else { hline(X1, R1, lineY); y=lineY+33.37; }
+    }
+    else y += (b.t==="bullet" && prev==="bullet") ? LD : GAP;
+    ensure(0);
+    ink(TXT); FS(FSD);
+    if(b.t==="title" || b.t==="sub"){
+      bold(); doc.splitTextToSize(b.text, R1-X1).forEach((ln,i)=>{ if(i){ y+=LD; ensure(0); } doc.text(ln, X1, y); });
+    } else if(b.t==="bullet"){
+      reg(); const ls=doc.splitTextToSize(b.text, R1-BUL_TX);
+      doc.text("•", BUL_X, y);
+      ls.forEach((ln,i)=>{ if(i){ y+=LD; ensure(0); } doc.text(ln, BUL_TX, y); });
+    } else if(b.t==="label"){
+      bold(); const lab=b.label; doc.text(lab, X1, y);
+      const lw=doc.getTextWidth(lab+" ");
+      reg();
+      const words=(b.text||"").split(/\s+/).filter(Boolean); let line="", x0=X1+lw, maxW=R1-x0;
+      words.forEach(w=>{ const t=line?line+" "+w:w;
+        if(doc.getTextWidth(t)>maxW && line){ doc.text(line, x0, y); y+=LD; ensure(0); line=w; x0=X1; maxW=R1-X1; } else line=t; });
+      if(line) doc.text(line, x0, y);
+    } else {
+      reg(); doc.splitTextToSize(b.text, R1-X1).forEach((ln,i)=>{ if(i){ y+=LD; ensure(0); } doc.text(ln, X1, y); });
+    }
+    prev=b.t;
+  });
+
+  // --- Conceptos: en página nueva si hubo descripción; si no, bajo la cabecera ---
+  let top;
+  if(blocks.length){ newPage(); top=CONT_TOP; hline(X2, R2, top); }
+  else top=TOP1;
+  ink(TXT); reg(); FS(8);
+  doc.text("CONCEPTO", X2, top+22.02);
+  doc.text("IMPORTE", R2, top+22.02, {align:"right"});
+  // línea discontinua con remates de 0.5pt
+  const dy=top+37.06;
+  hline(X2, X2+1.5, dy, 0.5);
+  doc.setLineWidth(0.25); doc.setLineDashPattern([2.985,2.985],0); doc.line(101.16, dy, R2, dy); doc.setLineDashPattern([],0);
+  hline(R2-1.5, R2, dy, 0.5);
+  let iy=top+64.54, last=dy;
+  (q.items||[]).forEach(it=>{
+    const lines=doc.splitTextToSize(it.concept||"", 336);
+    const need=(it.title?9.6:0)+Math.max(lines.length,1)*9.6;
+    if(iy+need>700){ newPage(); hline(X2, R2, CONT_TOP); iy=CONT_TOP+40; }
+    FS(8); ink(TXT);
+    if(it.title){ bold(); doc.text(it.title, X2, iy); iy+=9.6; }
+    reg(); lines.forEach((ln,i)=>doc.text(ln, X2, iy+i*9.6));
+    bold(); doc.text(eur(parseNum(it.price)), 499.49, iy, {align:"right"});
+    last=iy+(Math.max(lines.length,1)-1)*9.6;
+    iy=last+32.68;
+  });
+  // línea de cierre + barra TOTAL BASE IMPONIBLE
+  let l2=last+36.07;
+  if(l2+45>740){ newPage(); l2=CONT_TOP; }
+  hline(X2, R2, l2);
+  const barTop=l2+29.61;
+  doc.setFillColor(...LNC); doc.rect(306.96, barTop, 501.67-306.96, 11.2, "F");
+  doc.setTextColor(255,255,255); bold(); FS(8);
+  doc.text("TOTAL BASE IMPONIBLE", 308.17, barTop+8.9);
+  doc.text(fmtEurGrouped(c.sub)+" + IVA", 498.77, barTop+8.9, {align:"right"});
+  let ay=barTop+8.9;
+  // --- Adicionales (no suman) ---
+  const extras=(q.extras||[]).filter(x=>(x.concept||"").trim()||(x.price||"").trim());
+  if(extras.length){
+    ay+=45.23;
+    if(ay+19.27+extras.length*14>660){ newPage(); ay=CONT_TOP+29.4; }
+    ink(TXT); bold(); FS(8); doc.text("ADICIONALES", X2, ay);
+    reg(); ay+=19.27;
+    extras.forEach((x,i)=>{
+      if(i) ay+=14;
+      const pr=String(x.price||"").trim(), prTxt=/^-?[\d.,\s]+€?$/.test(pr)&&pr? eur(parseNum(pr)) : pr;
+      doc.text(doc.splitTextToSize(x.concept||"", 330)[0]||"", X2, ay);
+      if(prTxt) doc.text(prTxt, 499.64, ay, {align:"right"});
+    });
+  }
+  // --- Términos del contrato (6pt, gris; traducción en cursiva tras " / ") ---
+  const termLines=String(q.terms!=null? q.terms : (s.quoteTerms!=null? s.quoteTerms : DEFAULT_QUOTE_TERMS)).replace(/\r/g,"").split("\n").map(t=>t.replace(/^[-•*]\s*/,"").trim()).filter(Boolean);
+  if((q.validity||"").trim()) termLines.push("Validez del presupuesto: "+q.validity.trim()+".");
+  if(termLines.length){
+    // alto aproximado para decidir si cabe en el sitio de diseño (678.74)
+    const segsOf=t=>{ const k=t.indexOf(" / "); return k<0? [{s:t,i:false}] : [{s:t.slice(0,k)+" /",i:false},{s:t.slice(k+3),i:true}]; };
+    const layout=(t,dry,yy)=>{ // devuelve nº de líneas
+      const words=[]; segsOf(t).forEach(sg=>sg.s.split(/\s+/).filter(Boolean).forEach(w=>words.push({w,i:sg.i})));
+      // los términos de la plantilla llevan −0.127pt de espaciado entre letras
+      const CS=-0.127;
+      let x=103.5, n=1; const maxX=497;
+      words.forEach((wd,k)=>{
+        (wd.i?ital:reg)(); FS(6);
+        const sp=k? doc.getTextWidth(" ")+CS : 0, ww=doc.getTextWidth(wd.w)+CS*wd.w.length;
+        if(k && x+sp+ww>maxX){ n++; x=103.5; if(!dry) yy+=7.2; }
+        else x+=sp;
+        if(!dry){ (wd.i?ital:reg)(); FS(6); ink(GREY); doc.text(wd.w, x, yy, {charSpace:CS}); }
+        x+=ww;
+      });
+      return {n, yy};
+    };
+    const total=14.4+termLines.reduce((a,t)=>a+layout(t,true).n*7.2,0);
+    let ty=678.74;
+    const contentEnd=extras.length? ay : barTop+11.2;
+    if(contentEnd+40>ty) ty=contentEnd+40;
+    if(ty+total>FOOT_Y-20){ newPage(); ty=CONT_TOP+29.4; }
+    ink(GREY); bold(); FS(6); doc.text("TÉRMINOS DEL CONTRATO / TERMS OF CONTRACT", X1, ty, {charSpace:-0.116});
+    let by=ty+14.4;
+    termLines.forEach(t=>{
+      reg(); FS(6); ink(GREY); doc.text("•", 97.83, by);
+      const r=layout(t,false,by); by=r.yy+7.2;
+    });
+  }
+  ink(TXT);
+  const fname=quoteFileName(q);
+  if(download) doc.save(fname);
+  return doc;
 }
 function brandPrefix(){ return (DB.settings.fileBrand||"ESTUDIO BOLÍVAR").trim(); }
 function fnameSafe(s){ return String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[\/\\:*?"<>|]/g,"-"); }
