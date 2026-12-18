@@ -690,6 +690,21 @@ tbody td:last-child{padding-left:4px;padding-right:10px}
 .calphase textarea:focus{outline:none;border-color:var(--text)}
 .calphase .idel{border:none;color:var(--hint);padding-bottom:8px}
 @media(max-width:560px){.calstart{grid-template-columns:1fr 1fr}.calstart .grow{grid-column:1/-1}.calphase .cprow{grid-template-columns:1fr 1fr}}
+.calend{display:grid;grid-template-columns:150px auto;gap:12px;align-items:end}
+.cptbd{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);padding-bottom:8px;white-space:nowrap;cursor:pointer}
+.cptbd input[type=checkbox]{width:auto;flex:none;margin:0}
+.calend .cptbd{justify-self:start}
+.calsub{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:4px}
+.calstart{grid-template-columns:150px 150px !important}
+.scopeblock{border:.5px solid var(--border);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;background:var(--bg);margin-bottom:10px}
+.sbhead{display:flex;gap:10px;align-items:center}
+.sbhead .sb-title{flex:1;border:none;border-bottom:1px solid var(--border);background:transparent;padding:6px 2px;font:700 14px var(--sans);color:var(--text);min-width:0}
+.sbpoint{display:flex;gap:8px;align-items:center;padding-left:6px}
+.sbpoint b{color:var(--muted);font-weight:400}
+.sbpoint .sp-text{flex:1;border:none;border-bottom:1px solid var(--border);background:transparent;padding:5px 2px;font:500 13px var(--sans);color:var(--text);min-width:0}
+.sbhead .sb-title:focus,.sbpoint .sp-text:focus{outline:none;border-bottom-color:var(--text)}
+.scopeblock .idel{border:none;color:var(--hint)}
+.sbadd{align-self:flex-start;margin-top:2px}
 .qnotes{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;line-height:1.55}
 .item .idel:hover{color:var(--coral)}
 .additem{font-size:12.5px;font-weight:700;color:var(--muted);padding:8px 2px}.additem:hover{color:var(--text)}
@@ -834,28 +849,10 @@ tbody td:last-child{padding-left:4px;padding-right:10px}
         <div class="field"><label>Nº de presupuesto</label><input id="q_num" placeholder="P-0001"></div>
         <div class="field"><label>Fecha</label><input id="q_date" type="date"></div>
       </div>
-      <div class="field"><label>Título del presupuesto</label><input id="q_title" placeholder="Ej. Carta de Restaurante"></div>
-      <div class="field"><label>Subtítulo <span style="text-transform:none;font-weight:400;color:var(--faint)">· opcional</span></label><input id="q_subtitle" placeholder="Ej. Sistema de carta, carta principal y cartas adicionales"></div>
-      <div class="field"><label>Descripción del proyecto <span style="text-transform:none;font-weight:400;color:var(--faint)">· opcional · alcance, condiciones…</span></label>
-        <textarea id="q_notes" rows="9" class="qnotes" placeholder="## ALCANCE DEL PROYECTO&#10;### Sistema y diseño de la carta principal&#10;- Maquetación de la carta principal…&#10;- Incluye 2 rondas de cambios."></textarea>
-        <div class="hint" style="margin-top:6px">Formato: <b>## </b>título de sección · <b>### </b>subtítulo · <b>- </b>viñeta · <b>**Etiqueta:**</b> texto en negrita al inicio de línea. Cada sección nueva lleva una línea separadora.</div>
-      </div>
-
-      <div class="field">
-        <label>Calendario de trabajo <span style="text-transform:none;font-weight:400;color:var(--faint)">· opcional</span></label>
-        <div class="calbox">
-          <div class="calstart">
-            <div class="calf"><span>Fecha de inicio</span><input type="date" id="q_calStart"></div>
-            <div class="calf"><span>Hasta <i>(opcional)</i></span><input type="date" id="q_calStartEnd"></div>
-            <div class="calf grow"><span>Nota</span><input id="q_calStartNote" placeholder="kick-off proyecto"></div>
-          </div>
-          <div id="qPhases"></div>
-          <button class="additem" type="button" onclick="addQuotePhase()">+ Añadir fase</button>
-        </div>
-      </div>
+      <div class="field"><label>Cliente</label><input id="q_cliName" list="clientsList" autocomplete="off" oninput="onQuoteClient(this.value)" onchange="onQuoteClient(this.value)" placeholder="Elige uno de la lista o escribe uno nuevo…"></div>
       <div class="grid2">
-        <div class="field"><label>Nombre de cliente</label><input id="q_cliName" list="clientsList" autocomplete="off" oninput="onQuoteClient(this.value)" placeholder="Empieza a escribir…"></div>
         <div class="field"><label>CIF / NIF cliente</label><input id="q_cliCif" placeholder="B00000000"></div>
+        <div class="field"><label>País</label><input id="q_cliCountry" placeholder="España"></div>
       </div>
       <div class="grid-addr">
         <div class="field"><label>Calle</label><input id="q_cliStreet" placeholder="Via Laietana"></div>
@@ -865,9 +862,31 @@ tbody td:last-child{padding-left:4px;padding-right:10px}
         <div class="field"><label>CP</label><input id="q_cliCp" placeholder="08003"></div>
         <div class="field"><label>Ciudad</label><input id="q_cliCity" placeholder="Barcelona"></div>
       </div>
-      <div class="grid2">
-        <div class="field"><label>País</label><input id="q_cliCountry" placeholder="España"></div>
-        <div class="field"><label>Validez</label><input id="q_valid" placeholder="30 días"></div>
+
+      <div class="field"><label>Título del presupuesto</label><input id="q_title" placeholder="Ej. Carta de Restaurante"></div>
+      <div class="field"><label>Subtítulo <span style="text-transform:none;font-weight:400;color:var(--faint)">· opcional</span></label><input id="q_subtitle" placeholder="Ej. Sistema de carta, carta principal y cartas adicionales"></div>
+
+      <div class="field">
+        <label>Alcance del proyecto <span style="text-transform:none;font-weight:400;color:var(--faint)">· opcional</span></label>
+        <div id="qScope"></div>
+        <button class="additem" type="button" onclick="addScopeBlock(null,true)">+ Añadir concepto de alcance</button>
+      </div>
+
+      <div class="field">
+        <label>Calendario de trabajo <span style="text-transform:none;font-weight:400;color:var(--faint)">· opcional</span></label>
+        <div class="calbox">
+          <div class="calstart">
+            <div class="calf"><span>Fecha de inicio</span><input type="date" id="q_calStart"></div>
+            <div class="calf"><span>Hasta <i>(opcional)</i></span><input type="date" id="q_calStartEnd"></div>
+          </div>
+          <div class="calend">
+            <div class="calf"><span>Entrega final</span><input type="date" id="q_calEnd"></div>
+            <label class="cptbd"><input type="checkbox" id="q_calEndTbd" onchange="document.getElementById('q_calEnd').disabled=this.checked"> A definir</label>
+          </div>
+          <div class="calsub">Desglose por fases</div>
+          <div id="qPhases"></div>
+          <button class="additem" type="button" onclick="addQuotePhase()">+ Añadir fase</button>
+        </div>
       </div>
 
       <div class="field">
@@ -882,8 +901,9 @@ tbody td:last-child{padding-left:4px;padding-right:10px}
         <button class="additem" onclick="addQuoteExtra()">+ Añadir adicional</button>
       </div>
 
-      <div class="grid2">
+      <div class="grid2" style="grid-template-columns:repeat(3,1fr)">
         <div class="field"><label>IVA (%)</label><input id="q_iva" inputmode="decimal" oninput="recalcQuote()"></div>
+        <div class="field"><label>Validez</label><input id="q_valid" placeholder="30 días"></div>
         <div class="field"><label>Estado</label><select id="q_status"><option value="pending">Pendiente</option><option value="approved">Aprobado</option><option value="rejected">Rechazado</option></select></div>
       </div>
 
@@ -1678,6 +1698,10 @@ let CLIENTS_INDEX={};
 function normName(s){ return String(s||"").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""); }
 function buildClientsIndex(){
   const byName={};
+  (DB.quotes||[]).slice().sort((a,b)=>(a.date||"").localeCompare(b.date||"")).forEach(q=>{
+    const n=(q.clientName||"").trim(); if(!n) return;
+    byName[normName(n)]={name:n,alias:"",cif:q.clientCif||"",street:q.clientStreet||"",number:q.clientNumber||"",cp:q.clientCp||"",city:q.clientCity||"",country:q.clientCountry||""};
+  });
   DB.invoices.slice().sort((a,b)=>(a.date||"").localeCompare(b.date||"")).forEach(inv=>{
     const n=(inv.clientName||"").trim(); if(!n) return;
     byName[normName(n)]={name:n,alias:inv.clientAlias||"",cif:inv.clientCif||"",street:inv.clientStreet||"",number:inv.clientNumber||"",cp:inv.clientCp||"",city:inv.clientCity||"",country:inv.clientCountry||""};
@@ -2306,10 +2330,11 @@ function sanitizeImport(d){
       clientStreet:str(q.clientStreet,200), clientNumber:str(q.clientNumber,40),
       clientCp:str(q.clientCp,20), clientCity:str(q.clientCity,100), clientCountry:str(q.clientCountry,100),
       validity:str(q.validity,60), notes:str(q.notes,20000), subtitle:str(q.subtitle,300),
+      scope:(Array.isArray(q.scope)? q.scope.slice(0,50).map(b=>({title:str(b&&b.title,300), points:(Array.isArray(b&&b.points)?b.points:[]).slice(0,100).map(t=>str(t,1000)).filter(Boolean)})).filter(b=>b.title||b.points.length) : undefined),
       terms:(typeof q.terms==="string"? q.terms.slice(0,10000) : undefined),
       calendar:(q.calendar && typeof q.calendar==="object")? {
         start:dateOk(q.calendar.start)? q.calendar.start : "", startEnd:dateOk(q.calendar.startEnd)? q.calendar.startEnd : "",
-        startNote:str(q.calendar.startNote,200),
+        end:dateOk(q.calendar.end)? q.calendar.end : "", endTbd:!!q.calendar.endTbd,
         phases:(Array.isArray(q.calendar.phases)?q.calendar.phases:[]).slice(0,30).map(p=>({ name:str(p&&p.name,200),
           due:dateOk(p&&p.due)? p.due : "", tbd:!!(p&&p.tbd),
           tasks:(Array.isArray(p&&p.tasks)?p.tasks:[]).slice(0,50).map(t=>str(t,500)).filter(Boolean) })) } : null,
@@ -2568,7 +2593,6 @@ function openQuoteForm(id){
   set("q_date", q? q.date : new Date().toISOString().slice(0,10));
   set("q_title", q? (q.title||"") : "");
   set("q_subtitle", q? (q.subtitle||"") : "");
-  set("q_notes", q? (q.notes||"") : "");
   set("q_terms", q && q.terms!=null ? q.terms : (DB.settings.quoteTerms!=null ? DB.settings.quoteTerms : DEFAULT_QUOTE_TERMS));
   set("q_cliName", q? (q.clientName||"") : "");
   set("q_cliCif", q? (q.clientCif||"") : "");
@@ -2583,6 +2607,7 @@ function openQuoteForm(id){
   const box=document.getElementById("qItemsBox"); box.innerHTML="";
   const items=q && q.items && q.items.length ? q.items : [{concept:"",price:""}];
   items.forEach(it=>addQuoteItem(it.concept,it.price,it.title||""));
+  fillScope(q);
   fillQuoteCalendar(q && q.calendar);
   document.getElementById("qExtrasBox").innerHTML="";
   (q && q.extras || []).forEach(x=>addQuoteExtra(x.concept,x.price));
@@ -2618,6 +2643,59 @@ function readQuoteItems(){
     price:r.querySelector(".ip").value
   })).filter(it=>it.concept!=="" || it.title!=="" || parseNum(it.price)!==0);
 }
+function addScopeBlock(b,focus){
+  b=b||{};
+  const box=document.getElementById("qScope");
+  const el=document.createElement("div"); el.className="scopeblock";
+  el.innerHTML=`<div class="sbhead"><input class="sb-title" placeholder="Título del concepto, p. ej. Sistema y diseño de la carta principal" value="${escapeHtml(b.title||"")}">
+      <button class="idel" type="button" title="Quitar concepto" onclick="this.closest('.scopeblock').remove()">✕</button></div>
+    <div class="sbpoints"></div>
+    <button class="additem sbadd" type="button" onclick="addScopePoint(this.closest('.scopeblock'),'',true)">+ Añadir punto</button>`;
+  box.appendChild(el);
+  (b.points&&b.points.length? b.points : [""]).forEach(t=>addScopePoint(el,t));
+  if(focus) el.querySelector(".sb-title").focus();
+  return el;
+}
+function addScopePoint(blockEl,text,focus,afterRow){
+  const row=document.createElement("div"); row.className="sbpoint";
+  row.innerHTML=`<b>•</b><input class="sp-text" placeholder="Punto, p. ej. Incluye 2 rondas de cambios" value="${escapeHtml(text||"")}">
+    <button class="idel" type="button" title="Quitar punto" onclick="this.closest('.sbpoint').remove()">✕</button>`;
+  const inp=row.querySelector(".sp-text");
+  inp.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); addScopePoint(blockEl,"",true,row); } });
+  const list=blockEl.querySelector(".sbpoints");
+  if(afterRow && afterRow.parentNode===list) afterRow.after(row); else list.appendChild(row);
+  if(focus) inp.focus();
+}
+function readScope(){
+  return [...document.querySelectorAll("#qScope .scopeblock")].map(el=>({
+    title:el.querySelector(".sb-title").value.trim(),
+    points:[...el.querySelectorAll(".sp-text")].map(i=>i.value.trim()).filter(Boolean)
+  })).filter(b=>b.title||b.points.length);
+}
+// Presupuestos antiguos guardaban el alcance como texto con marcas: se convierte a conceptos y puntos.
+function scopeFromNotes(txt){
+  const out=[]; let cur=null;
+  parseQuoteNotes(txt).forEach(b=>{
+    if(b.t==="title") return;
+    if(b.t==="sub"){ cur={title:b.text,points:[]}; out.push(cur); return; }
+    if(!cur){ cur={title:"",points:[]}; out.push(cur); }
+    cur.points.push(b.t==="label"? (b.label+" "+b.text).trim() : b.text);
+  });
+  return out;
+}
+function fillScope(q){
+  const box=document.getElementById("qScope"); box.innerHTML="";
+  const sc=q? (Array.isArray(q.scope)? q.scope : scopeFromNotes(q.notes)) : [];
+  sc.forEach(b=>addScopeBlock(b));
+}
+function scopeBlocks(sc){
+  const out=[];
+  (sc||[]).forEach(b=>{
+    if(b.title) out.push({t:"sub",text:b.title});
+    (b.points||[]).forEach(t=>out.push({t:"bullet",text:t}));
+  });
+  return out.length? [{t:"title",text:"ALCANCE DEL PROYECTO"}].concat(out) : [];
+}
 function addQuotePhase(ph){
   ph=ph||{};
   const box=document.getElementById("qPhases");
@@ -2639,14 +2717,17 @@ function readQuoteCalendar(){
     tbd:el.querySelector(".cp-tbd").checked,
     tasks:el.querySelector(".cp-tasks").value.split("\n").map(t=>t.replace(/^[-•*]\s*/,"").trim()).filter(Boolean)
   })).filter(p=>p.name||p.due||p.tbd||p.tasks.length);
-  const cal={start:g("q_calStart"), startEnd:g("q_calStartEnd"), startNote:g("q_calStartNote"), phases};
-  return (cal.start||cal.startNote||phases.length)? cal : null;
+  const endTbd=document.getElementById("q_calEndTbd").checked;
+  const cal={start:g("q_calStart"), startEnd:g("q_calStartEnd"), end:endTbd? "" : g("q_calEnd"), endTbd, phases};
+  return (cal.start||cal.end||cal.endTbd||phases.length)? cal : null;
 }
 function fillQuoteCalendar(cal){
   cal=cal||{};
   document.getElementById("q_calStart").value=cal.start||"";
   document.getElementById("q_calStartEnd").value=cal.startEnd||"";
-  document.getElementById("q_calStartNote").value=cal.startNote||"";
+  document.getElementById("q_calEnd").value=cal.end||"";
+  document.getElementById("q_calEnd").disabled=!!cal.endTbd;
+  document.getElementById("q_calEndTbd").checked=!!cal.endTbd;
   const box=document.getElementById("qPhases"); box.innerHTML="";
   (cal.phases||[]).forEach(addQuotePhase);
 }
@@ -2664,10 +2745,8 @@ function calendarBlocks(cal, quoteDate){
   if(!cal) return [];
   const refYear=quoteDate||new Date().toISOString().slice(0,10);
   const out=[{t:"title",text:"CALENDARIO DE TRABAJO"}];
-  if(cal.start || cal.startNote){
-    const when=cal.start? fmtCalDate(cal.start,cal.startEnd,refYear) : "";
-    out.push({t:"label",label:"Fecha de inicio:",text:[when,cal.startNote||""].filter(Boolean).join(" ")});
-  }
+  if(cal.start) out.push({t:"label",label:"Fecha de inicio:",text:fmtCalDate(cal.start,cal.startEnd,refYear)});
+  if(cal.endTbd || cal.end) out.push({t:"label",label:"Entrega final:",text:cal.endTbd? "A definir" : fmtCalDate(cal.end,"",refYear)});
   (cal.phases||[]).forEach((p,i)=>{
     const name=p.name||("Fase "+(i+1));
     const when=p.tbd? "A definir" : (p.due? "Fecha aproximada de entrega "+fmtCalDate(p.due,"",refYear) : "");
@@ -2715,7 +2794,7 @@ function saveQuote(thenPdf){
   }
   const terms=document.getElementById("q_terms").value.replace(/\s+$/,"");
   DB.settings.quoteTerms=terms;   // los últimos términos usados pasan a ser los de por defecto
-  const data={ number, date, title:v("q_title"), subtitle:v("q_subtitle"), notes:document.getElementById("q_notes").value.replace(/\s+$/,""),
+  const data={ number, date, title:v("q_title"), subtitle:v("q_subtitle"), notes:"", scope:readScope(),
     extras:readQuoteExtras(), terms, calendar:readQuoteCalendar(),
     clientName:v("q_cliName"), clientCif:v("q_cliCif"),
     clientStreet:v("q_cliStreet"), clientNumber:v("q_cliNumber"), clientCp:v("q_cliCp"),
@@ -2803,10 +2882,10 @@ const DEFAULT_QUOTE_TERMS=[
   "Retrasos: Se podrán aplicar intereses de demora según la normativa vigente. / Late payments: Interest may be applied according to applicable regulations."
 ].join("\n");
 // "## " sección · "### " subtítulo · "- " viñeta · "**Etiqueta:** texto" · resto párrafo.
-// Notas antiguas sin secciones se muestran bajo "CONSIDERACIONES PREVIAS".
+// Notas antiguas sin secciones se muestran bajo "ALCANCE DEL PROYECTO".
 function parseQuoteNotes(txt){
   const lines=String(txt||"").replace(/\r/g,"").split("\n");
-  if(!lines.some(l=>/^\s*##\s+\S/.test(l)) && lines.some(l=>l.trim())) lines.unshift("## Consideraciones previas");
+  if(!lines.some(l=>/^\s*##\s+\S/.test(l)) && lines.some(l=>l.trim())) lines.unshift("## Alcance del proyecto");
   const out=[];
   lines.forEach(raw=>{
     const l=raw.trim(); if(!l) return;
@@ -2867,15 +2946,15 @@ function generateQuotePdf(q,download){
   frame();
 
   // --- Cliente / título / subtítulo (9pt bold, interlínea 10.8) ---
-  bold(); FS(9); ink(TXT);
+  FS(9); ink(TXT);
   let hy=199.81;
-  [ (q.clientName||"").trim(), (q.title||"").trim(), (q.subtitle||"").trim() ].filter(Boolean)
-    .forEach(t=>{ doc.splitTextToSize(t, R1-95.05).forEach(ln=>{ doc.text(ln, 95.05, hy); hy+=10.8; }); });
+  [ [(q.clientName||"").trim(),true], [(q.title||"").trim(),true], [(q.subtitle||"").trim(),false] ].filter(x=>x[0])
+    .forEach(([t,isBold])=>{ isBold? bold() : reg(); doc.splitTextToSize(t, R1-95.05).forEach(ln=>{ doc.text(ln, 95.05, hy); hy+=10.8; }); });
   const TOP1=Math.max(245.12, hy+12.91);
   hline(X1, R1, TOP1);
 
   // --- Descripción: secciones, subtítulos, viñetas (7.58pt, interlínea 9, bloques a 18) ---
-  const blocks=parseQuoteNotes(q.notes).concat(calendarBlocks(q.calendar, q.date));
+  const blocks=(Array.isArray(q.scope)? scopeBlocks(q.scope) : parseQuoteNotes(q.notes)).concat(calendarBlocks(q.calendar, q.date));
   const FSD=7.58, LD=9, GAP=18, BUL_X=109.17, BUL_TX=117.68, PAGE_BOTTOM=752;
   let y=null, prev=null;
   const ensure=need=>{ if(y+need>PAGE_BOTTOM){ newPage(); y=CONT_TOP+29.4; return true; } return false; };
