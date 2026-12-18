@@ -586,6 +586,11 @@ main{max-width:1160px;margin:0 auto;padding:clamp(24px,4vw,48px) clamp(16px,4vw,
 .status-toggle button.on.all{background:var(--text);color:#fff}
 .status-toggle button.on.paid{background:var(--green);color:#fff}
 .status-toggle button.on.unpaid{background:var(--coral);color:#fff}
+.qst{appearance:none;-webkit-appearance:none;border:none;border-radius:999px;padding:4px 22px 4px 10px;font:600 11.5px var(--sans);cursor:pointer;background-repeat:no-repeat;background-position:right 8px center;background-size:9px;background-image:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23ffffff" stroke-width="3" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>');color:#fff}
+.qst.pending{background-color:var(--muted)}
+.qst.approved{background-color:var(--green)}
+.qst.rejected{background-color:var(--coral)}
+.qst option{color:var(--text);background:#fff}
 .list-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .search{display:flex;align-items:center;gap:7px;border:.5px solid var(--border);border-radius:9px;padding:7px 12px;background:var(--surface);transition:.16s;min-width:240px}
 .search:focus-within{border-color:var(--text)}
@@ -838,7 +843,7 @@ tbody td:last-child{padding-left:4px;padding-right:10px}
 
       <div class="grid2">
         <div class="field"><label>IVA (%)</label><input id="q_iva" inputmode="decimal" oninput="recalcQuote()"></div>
-        <div></div>
+        <div class="field"><label>Estado</label><select id="q_status"><option value="pending">Pendiente</option><option value="approved">Aprobado</option><option value="rejected">Rechazado</option></select></div>
       </div>
 
       <div class="totbox" id="qTotals"></div>
@@ -1199,6 +1204,7 @@ const PAGE_SIZE = 10;
 let tblYear = null;      // número de año o null
 let tblQuarter = null;   // 1..4, 0 = "todos los trimestres", null = sincronizado
 let tblStatus = "all";   // all | paid | unpaid
+let tblQStatus = "all";  // filtro de presupuestos: all | pending | approved | rejected
 let tblKind = "emit";    // emit (facturas emitidas) | sop (facturas soportadas / gastos)
 let chartMetric = "sub";              // sub | neto | total
 let chartYears = new Set([selYear]);  // años mostrados en la gráfica
@@ -1534,16 +1540,30 @@ function renderTableFilters(effYear, effQuarter, decoupled){
       <button class="all ${tblKind==='quo'?'on':''}" onclick="setTblKind('quo')">Presupuestos</button>
     </div>
     <select class="tfsel" onchange="setTblQuarter(this.value)" title="Trimestre">${qOpts}</select>
-    <div class="status-toggle" style="${tblKind!=='emit'?'opacity:.35;pointer-events:none':''}">
+    ${tblKind==='quo' ? (()=>{
+      const yq=DB.quotes.filter(x=>yearOf(x.date)===effYear && (!effQuarter||quarterOf(x.date)===effQuarter));
+      const n=s=>yq.filter(x=>(x.status||"pending")===s).length;
+      return `<div class="status-toggle">
+      <button class="all ${tblQStatus==='all'?'on':''}" onclick="setTblQStatus('all')">Todos · ${yq.length}</button>
+      <button class="all ${tblQStatus==='pending'?'on':''}" onclick="setTblQStatus('pending')">Pendientes · ${n("pending")}</button>
+      <button class="paid ${tblQStatus==='approved'?'on':''}" onclick="setTblQStatus('approved')">Aprobados · ${n("approved")}</button>
+      <button class="unpaid ${tblQStatus==='rejected'?'on':''}" onclick="setTblQStatus('rejected')">Rechazados · ${n("rejected")}</button>
+    </div>`; })() : `<div class="status-toggle" style="${tblKind!=='emit'?'opacity:.35;pointer-events:none':''}">
       <button class="all ${tblStatus==='all'?'on':''}" onclick="setTblStatus('all')">Todas</button>
       <button class="paid ${tblStatus==='paid'?'on':''}" onclick="setTblStatus('paid')">Cobradas</button>
       <button class="unpaid ${tblStatus==='unpaid'?'on':''}" onclick="setTblStatus('unpaid')">Por cobrar</button>
-    </div>`;
+    </div>`}`;
 }
 function setMainYear(v){ const y=Number(v); selYear=y; selQuarter=null; tablePage=1; tblYear=null; tblQuarter=null; tblStatus="all"; chartYears=new Set([y]); render(); }
 function setTblYear(v){ tblYear=Number(v); tablePage=1; render(); }
 function setTblQuarter(v){ tblQuarter=Number(v); tablePage=1; render(); } // 0 = todo el año
 function setTblStatus(v){ tblStatus=v; tablePage=1; render(); }
+function setTblQStatus(v){ tblQStatus=v; tablePage=1; render(); }
+function setQuoteStatus(id,v){
+  const q=DB.quotes.find(x=>x.id===id); if(!q) return;
+  q.status=v; save(); render();
+  toast({pending:"Marcado como pendiente",approved:"Presupuesto aprobado",rejected:"Presupuesto rechazado"}[v]||"Estado actualizado");
+}
 function setTblKind(v){ tblKind=v; tablePage=1; render(); }
 function aggregate(list){
   let sub=0,iva=0,irpf=0,total=0,neto=0,cobrado=0,pendiente=0,cobradoN=0,pendienteN=0;
@@ -2241,7 +2261,8 @@ function sanitizeImport(d){
       clientName:str(q.clientName,200), clientCif:str(q.clientCif,40),
       clientStreet:str(q.clientStreet,200), clientNumber:str(q.clientNumber,40),
       clientCp:str(q.clientCp,20), clientCity:str(q.clientCity,100), clientCountry:str(q.clientCountry,100),
-      validity:str(q.validity,60), notes:str(q.notes,5000), items:itemArr(q.items), ivaRate:numOr(q.ivaRate,DEFAULTS.settings.iva) });
+      validity:str(q.validity,60), notes:str(q.notes,5000), items:itemArr(q.items),
+      status:(["pending","approved","rejected"].includes(q.status)? q.status : "pending"), ivaRate:numOr(q.ivaRate,DEFAULTS.settings.iva) });
   });
   (Array.isArray(d.invoices)?d.invoices:[]).forEach(i=>{
     if(!i || typeof i!=="object" || !dateOk(i.date)){ skipped.inv++; return; }
@@ -2547,6 +2568,7 @@ function openQuoteForm(id){
   set("q_cliCountry", q? (q.clientCountry||"") : "");
   set("q_valid", q? (q.validity||"") : "30 días");
   set("q_iva", q? String(q.ivaRate!=null?q.ivaRate:DB.settings.iva) : String(DB.settings.iva));
+  set("q_status", q? (q.status||"pending") : "pending");
   const box=document.getElementById("qItemsBox"); box.innerHTML="";
   const items=q && q.items && q.items.length ? q.items : [{concept:"",price:""}];
   items.forEach(it=>addQuoteItem(it.concept,it.price));
@@ -2607,7 +2629,7 @@ function saveQuote(thenPdf){
     clientName:v("q_cliName").toUpperCase(), clientCif:v("q_cliCif"),
     clientStreet:v("q_cliStreet"), clientNumber:v("q_cliNumber"), clientCp:v("q_cliCp"),
     clientCity:v("q_cliCity"), clientCountry:v("q_cliCountry"),
-    validity:v("q_valid"), items, ivaRate:quoteIvaRate() };
+    validity:v("q_valid"), items, ivaRate:quoteIvaRate(), status:document.getElementById("q_status").value };
   let q;
   if(quoteEditingId){ q=DB.quotes.find(x=>x.id===quoteEditingId); Object.assign(q,data); }
   else { q={id:uid(),...data}; DB.quotes.push(q); }
@@ -2641,13 +2663,16 @@ function renderQuoteTable(effYear, effQuarter, q){
   } else {
     rows=DB.quotes.filter(x=>yearOf(x.date)===effYear);
     if(effQuarter) rows=rows.filter(x=>quarterOf(x.date)===effQuarter);
+    if(tblQStatus!=="all") rows=rows.filter(x=>(x.status||"pending")===tblQStatus);
     document.getElementById("filterInfo").innerHTML="";
   }
   rows=rows.slice().sort((a,b)=> b.date.localeCompare(a.date) || String(b.number).localeCompare(String(a.number)));
   if(!rows.length){
     tw.innerHTML=q
       ? `<div class="empty"><h3>Sin resultados</h3><p>No hay presupuestos que coincidan con “${escapeHtml(searchQuery.trim())}”.</p></div>`
-      : `<div class="empty"><h3>Todavía no hay presupuestos aquí</h3><p>Crea tu primer presupuesto con el botón “Nuevo presupuesto”.</p></div>`;
+      : (tblQStatus!=="all" && DB.quotes.length
+        ? `<div class="empty"><h3>Ningún presupuesto en este estado</h3><p>Prueba con otro filtro, año o trimestre.</p></div>`
+        : `<div class="empty"><h3>Todavía no hay presupuestos aquí</h3><p>Crea tu primer presupuesto con el botón “Nuevo presupuesto”.</p></div>`);
     return;
   }
   const ic={
@@ -2656,11 +2681,16 @@ function renderQuoteTable(effYear, effQuarter, q){
     ed:'<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
     del:'<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>'};
   const btn=(t,f,i)=>`<button title="${t}" onclick="${f}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${i}</svg></button>`;
-  let html=`<table><colgroup><col style="width:9%"><col style="width:11%"><col style="width:19%"><col style="width:20%"><col style="width:10%"><col style="width:9%"><col style="width:10%"><col style="width:12%"></colgroup>
-    <thead><tr><th>Nº</th><th>Fecha</th><th>Cliente</th><th style="text-align:left">Título</th><th>Base</th><th>IVA</th><th>Total</th><th></th></tr></thead><tbody>`;
+  let html=`<table><colgroup><col style="width:12%"><col style="width:8%"><col style="width:10%"><col style="width:16%"><col style="width:17%"><col style="width:9%"><col style="width:8%"><col style="width:9%"><col style="width:11%"></colgroup>
+    <thead><tr><th>Estado</th><th>Nº</th><th>Fecha</th><th>Cliente</th><th style="text-align:left">Título</th><th>Base</th><th>IVA</th><th>Total</th><th></th></tr></thead><tbody>`;
   rows.forEach(x=>{
     const c=calc(quoteDoc(x));
-    html+=`<tr style="cursor:pointer" onclick="if(!event.target.closest('.rowact'))openQuoteForm('${x.id}')">
+    const st=x.status||"pending";
+    html+=`<tr style="cursor:pointer" onclick="if(!event.target.closest('.rowact')&&!event.target.closest('.qst'))openQuoteForm('${x.id}')">
+      <td style="text-align:left"><select class="qst ${st}" title="Estado del presupuesto" onchange="setQuoteStatus('${x.id}',this.value)">
+        <option value="pending" ${st==="pending"?"selected":""}>Pendiente</option>
+        <option value="approved" ${st==="approved"?"selected":""}>Aprobado</option>
+        <option value="rejected" ${st==="rejected"?"selected":""}>Rechazado</option></select></td>
       <td style="text-align:left" class="fnum">${escapeHtml(x.number||'—')}</td>
       <td style="text-align:left">${fmtShortDate(x.date)}</td>
       <td class="cli" style="text-align:left;white-space:normal">${escapeHtml((x.clientName||'—').toUpperCase())}</td>
