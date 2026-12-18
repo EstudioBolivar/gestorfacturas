@@ -765,6 +765,10 @@ tbody td:last-child{padding-left:4px;padding-right:10px}
       <div class="sub" id="yearSub"></div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap" id="actionsEmit">
+      <button class="btn" onclick="openQuoteForm()">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        Nuevo presupuesto
+      </button>
       <button class="btn" onclick="openExpForm()">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
         Nuevo gasto
@@ -797,6 +801,57 @@ tbody td:last-child{padding-left:4px;padding-right:10px}
   <div id="tableSpacer" aria-hidden="true" style="height:0"></div>
   <footer class="app-footer">Hecho con todo el amor para que la Bolívar tenga todo ordenadín. ©2026. YGF Technologies®</footer>
 </main>
+
+<!-- Quote modal -->
+<div class="overlay" id="quoteOverlay">
+  <div class="modal">
+    <header><h2 id="quoteTitleH">Nuevo presupuesto</h2><button class="iconbtn" onclick="closeQuoteForm()"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+    <div class="mbody">
+      <div class="grid2">
+        <div class="field"><label>Nº de presupuesto</label><input id="q_num" placeholder="P-0001"></div>
+        <div class="field"><label>Fecha</label><input id="q_date" type="date"></div>
+      </div>
+      <div class="field"><label>Título del presupuesto</label><input id="q_title" placeholder="Ej. Identidad visual y web corporativa"></div>
+      <div class="grid2">
+        <div class="field"><label>Nombre de cliente</label><input id="q_cliName" list="clientsList" autocomplete="off" oninput="onQuoteClient(this.value)" placeholder="Empieza a escribir…"></div>
+        <div class="field"><label>CIF / NIF cliente</label><input id="q_cliCif" placeholder="B00000000"></div>
+      </div>
+      <div class="grid-addr">
+        <div class="field"><label>Calle</label><input id="q_cliStreet" placeholder="Via Laietana"></div>
+        <div class="field"><label>Número</label><input id="q_cliNumber" placeholder="64 Pral"></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>CP</label><input id="q_cliCp" placeholder="08003"></div>
+        <div class="field"><label>Ciudad</label><input id="q_cliCity" placeholder="Barcelona"></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>País</label><input id="q_cliCountry" placeholder="España"></div>
+        <div class="field"><label>Validez</label><input id="q_valid" placeholder="30 días"></div>
+      </div>
+
+      <div class="field">
+        <label>Conceptos</label>
+        <div class="items" id="qItemsBox"></div>
+        <button class="additem" onclick="addQuoteItem()">+ Añadir concepto</button>
+      </div>
+
+      <div class="grid2">
+        <div class="field"><label>IVA (%)</label><input id="q_iva" inputmode="decimal" oninput="recalcQuote()"></div>
+        <div></div>
+      </div>
+
+      <div class="totbox" id="qTotals"></div>
+    </div>
+    <div class="mfoot">
+      <button class="btn" onclick="closeQuoteForm()">Cancelar</button>
+      <button class="btn" onclick="saveQuote(false)">Guardar</button>
+      <button class="btn primary" onclick="saveQuote(true)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+        Guardar y descargar PDF
+      </button>
+    </div>
+  </div>
+</div>
 
 <!-- Invoice modal -->
 <div class="overlay" id="formOverlay">
@@ -1025,6 +1080,7 @@ try{ DB = JSON.parse(localStorage.getItem(LS_KEY)) || JSON.parse(JSON.stringify(
 catch(e){ DB = JSON.parse(JSON.stringify(DEFAULTS)); }
 DB.settings = Object.assign({}, DEFAULTS.settings, DB.settings||{});
 if(!Array.isArray(DB.expenses)) DB.expenses=[];
+if(!Array.isArray(DB.quotes)) DB.quotes=[];
 /* ---- Conexión con la nube (Supabase) ---- */
 const SUPA_URL="https://wfrtycpqtleolxhpyrzi.supabase.co";
 const SUPA_KEY="sb_publishable_q0JqbvYpSmyfUhEz-8ycPw_mWRaE3KN";
@@ -1400,6 +1456,7 @@ function render(){
   }
   renderTableFilters(effYear, effQuarter, decoupled);
   if(tblKind==="sop"){ renderExpTable(effYear, effQuarter, q); return; }
+  if(tblKind==="quo"){ renderQuoteTable(effYear, effQuarter, q); return; }
   const tw=document.getElementById("tableWrap");
   const sp=document.getElementById("tableSpacer"); if(sp) sp.style.height="0px";
   if(!rows.length){
@@ -1462,7 +1519,7 @@ function render(){
 function gotoPage(n){ tablePage=n; render(); }
 function renderTableFilters(effYear, effQuarter, decoupled){
   const box=document.getElementById("tableFilters"); if(!box) return;
-  const yrs=[...new Set(DB.invoices.map(i=>yearOf(i.date)))].sort((a,b)=>b-a);
+  const yrs=[...new Set((tblKind==="quo"?DB.quotes:DB.invoices).map(i=>yearOf(i.date)))].sort((a,b)=>b-a);
   if(!yrs.includes(effYear)) yrs.unshift(effYear);
   const yearOpts=yrs.map(y=>`<option value="${y}" ${y===effYear?"selected":""}>${y}</option>`).join("");
   const qLabels={0:"Todo el año",1:"T1",2:"T2",3:"T3",4:"T4"};
@@ -1473,9 +1530,10 @@ function renderTableFilters(effYear, effQuarter, decoupled){
     <div class="status-toggle">
       <button class="all ${tblKind==='emit'?'on':''}" onclick="setTblKind('emit')">Emitidas</button>
       <button class="all ${tblKind==='sop'?'on':''}" onclick="setTblKind('sop')">Soportadas</button>
+      <button class="all ${tblKind==='quo'?'on':''}" onclick="setTblKind('quo')">Presupuestos</button>
     </div>
     <select class="tfsel" onchange="setTblQuarter(this.value)" title="Trimestre">${qOpts}</select>
-    <div class="status-toggle" style="${tblKind==='sop'?'opacity:.35;pointer-events:none':''}">
+    <div class="status-toggle" style="${tblKind!=='emit'?'opacity:.35;pointer-events:none':''}">
       <button class="all ${tblStatus==='all'?'on':''}" onclick="setTblStatus('all')">Todas</button>
       <button class="paid ${tblStatus==='paid'?'on':''}" onclick="setTblStatus('paid')">Cobradas</button>
       <button class="unpaid ${tblStatus==='unpaid'?'on':''}" onclick="setTblStatus('unpaid')">Por cobrar</button>
@@ -2175,7 +2233,15 @@ function sanitizeImport(d){
   const dateOk=v=>typeof v==="string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(new Date(v+"T00:00").getTime());
   const numOr=(v,def)=>{ const n=typeof v==="number"? v : parseNum(v); return isFinite(n)? n : def; };
   const itemArr=a=>(Array.isArray(a)?a:[]).slice(0,200).map(it=>({concept:str(it&&it.concept,500), price:numOr(it&&it.price,0)}));
-  const out={invoices:[],expenses:[],settings:{}}, skipped={inv:0,exp:0};
+  const out={invoices:[],expenses:[],quotes:[],settings:{}}, skipped={inv:0,exp:0};
+  (Array.isArray(d.quotes)?d.quotes:[]).forEach(q=>{
+    if(!q || typeof q!=="object" || !dateOk(q.date)) return;
+    out.quotes.push({ id:uid(), number:str(q.number,40), date:q.date, title:str(q.title,300),
+      clientName:str(q.clientName,200), clientCif:str(q.clientCif,40),
+      clientStreet:str(q.clientStreet,200), clientNumber:str(q.clientNumber,40),
+      clientCp:str(q.clientCp,20), clientCity:str(q.clientCity,100), clientCountry:str(q.clientCountry,100),
+      validity:str(q.validity,60), items:itemArr(q.items), ivaRate:numOr(q.ivaRate,DEFAULTS.settings.iva) });
+  });
   (Array.isArray(d.invoices)?d.invoices:[]).forEach(i=>{
     if(!i || typeof i!=="object" || !dateOk(i.date)){ skipped.inv++; return; }
     const inv={ id:uid(), number:str(i.number,40), date:i.date,
@@ -2215,7 +2281,7 @@ function importData(e){
     if(!d || typeof d!=="object" || !Array.isArray(d.invoices)) throw new Error("formato");
     const clean=sanitizeImport(d);
     if(confirm("Esto reemplazará todos los datos actuales por los de la copia ("+clean.invoices.length+" facturas, "+clean.expenses.length+" gastos). ¿Continuar?")){
-      DB={ invoices:clean.invoices, expenses:clean.expenses,
+      DB={ invoices:clean.invoices, expenses:clean.expenses, quotes:clean.quotes,
            settings:Object.assign({},DEFAULTS.settings,clean.settings) };
       _pdfInStorage=new Set(); _pdfDirty=new Set();
       (DB.expenses||[]).forEach(x=>{ if(x.pdfData) _pdfDirty.add(x.id); });
@@ -2232,13 +2298,14 @@ function ensureFonts(doc){
   doc.addFileToVFS("HN.ttf",FONT_SANS); doc.addFont("HN.ttf","HN","normal");
   doc.addFileToVFS("HNB.ttf",FONT_SANS_BOLD); doc.addFont("HNB.ttf","HN","bold");
 }
-function generatePdf(inv,download){
+function generatePdf(inv,download,kind){
+  const isQuote = kind==="quote";
   const jsPDF = (window.jspdf && window.jspdf.jsPDF) || window._jsPDF;
   if(!jsPDF){
     toast("Cargando motor PDF…");
     const s=document.createElement("script");
     s.src="https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js";
-    s.onload=()=>generatePdf(inv,download);
+    s.onload=()=>generatePdf(inv,download,kind);
     s.onerror=()=>toast("No se pudo cargar el motor de PDF (¿sin conexión?)");
     document.head.appendChild(s);
     return;
@@ -2273,7 +2340,7 @@ function generatePdf(inv,download){
   // --- Fecha y Nº factura (8pt Regular, alineados a la derecha) ---
   reg(); FS(8);
   doc.text(fmtLongDate(inv.date), RX, 90.08, {align:"right"});
-  doc.text("Nº Factura: "+(inv.number||""), RX, 103.86, {align:"right"});
+  doc.text((isQuote?"Nº Presupuesto: ":"Nº Factura: ")+(inv.number||""), RX, 103.86, {align:"right"});
 
   // --- Logo (medido sobre la plantilla 0163: borde izquierdo en el margen EX,
   //     tinta de 94.65→191.15 × 87.40→151.90 pt) ---
@@ -2311,16 +2378,25 @@ function generatePdf(inv,download){
   // --- Línea separadora 1 (full width, 0.25pt, y=357.30) ---
   drawHLine(EX, RX, 357.30);
 
-  // --- Cabecera tabla CONCEPTO / IMPORTE (9pt Regular, y=392.08) ---
+  // --- Presupuesto: título en la posición de la cabecera; la tabla baja debajo ---
+  let HDR_Y=392.08;
+  if(isQuote && (inv.title||"").trim()){
+    bold(); FS(9);
+    const tl=doc.splitTextToSize(String(inv.title).trim().toUpperCase(), RX-EX);
+    tl.forEach((ln,i)=>doc.text(ln, EX, 392.08 + i*LH));
+    HDR_Y = 392.08 + (tl.length-1)*LH + 28;
+  }
+
+  // --- Cabecera tabla CONCEPTO / IMPORTE (9pt Bold, y=392.08) ---
   bold(); FS(9);
-  doc.text("CONCEPTO", EX, 392.08);
-  doc.text("IMPORTE", RX, 392.08, {align:"right"});
+  doc.text("CONCEPTO", EX, HDR_Y);
+  doc.text("IMPORTE", RX, HDR_Y, {align:"right"});
 
   // --- Ítems (8pt Regular, primer renglón y=409.92, interlínea 13.78) ---
   // posición acumulativa + salto de página cuando el contenido no cabe
   const ITEMS_BOTTOM=760, PAGE_TOP=90;
   reg(); FS(8);
-  let ty=409.92;
+  let ty=HDR_Y+17.84;
   (inv.items||[]).forEach(it=>{
     const lines=doc.splitTextToSize(it.concept||"", 285);
     const hNeeded=Math.max(lines.length,1)*LH + 4;
@@ -2348,12 +2424,18 @@ function generatePdf(inv,download){
   const T0=line2Y+31.85;
   rowAt("Base Imponible", eur(c.sub), T0);
   rowAt("IVA ("+ivaRatePdf+"%)", eur(c.iva), T0+15.11);
-  rowAt("Retención IRPF ("+irpfRatePdf+"%)", eur(c.irpf), T0+30.21);
-  const TOTAL_Y=T0+45.32;
-  bold(); rowAt("TOTAL", eur(totalSinSup), TOTAL_Y); reg();
+  let TOTAL_Y;
+  if(isQuote){
+    // sin retención: el total va directo en la barra
+    TOTAL_Y=T0+15.11;
+  } else {
+    rowAt("Retención IRPF ("+irpfRatePdf+"%)", eur(c.irpf), T0+30.21);
+    TOTAL_Y=T0+45.32;
+    bold(); rowAt("TOTAL", eur(totalSinSup), TOTAL_Y); reg();
+  }
 
   // --- Línea 3 (solo columna derecha, 0.25pt) + Gastos suplidos (condicionales) ---
-  const sup=inv.suplidos||[];
+  const sup=isQuote? [] : (inv.suplidos||[]);
   const LINE3_Y=TOTAL_Y+25.33;
   let lastContentY=TOTAL_Y;
 
@@ -2381,21 +2463,187 @@ function generatePdf(inv,download){
   doc.setFillColor(...INK);
   doc.rect(BARX, barRectY, BARW, BARH, "F");
   doc.setTextColor(255,255,255); bold(); FS(9);
-  doc.text("TOTAL A COBRAR", LBX, barRectY+BAR_TXT_OFFSET);
+  doc.text(isQuote?"TOTAL PRESUPUESTO":"TOTAL A COBRAR", LBX, barRectY+BAR_TXT_OFFSET);
   doc.text(eur(c.total), RX-2.32, barRectY+BAR_TXT_OFFSET, {align:"right"});
 
   // --- Vencimiento + IBAN (7pt; baselines 734.36 / 745.63) ---
   setInk(); reg(); FS(7);
-  doc.text("VENCIMIENTO: "+(inv.venc||s.venc||""), EX, 734.36);
-  doc.text("A ingresar en cta. corriente nº "+(s.iban||""), EX, 745.63);
+  if(isQuote){
+    if((inv.validity||"").trim()) doc.text("VALIDEZ DEL PRESUPUESTO: "+inv.validity.trim(), EX, 734.36);
+  } else {
+    doc.text("VENCIMIENTO: "+(inv.venc||s.venc||""), EX, 734.36);
+    doc.text("A ingresar en cta. corriente nº "+(s.iban||""), EX, 745.63);
+  }
 
   // --- Pie (7pt Bold, alineado al margen derecho RX, y=795.63) ---
   bold(); FS(7); setInk();
   doc.text(s.footer||"", RX, 795.63, {align:"right"});
 
-  const fname=invoiceFileName(inv);
+  const fname=isQuote? quoteFileName(inv) : invoiceFileName(inv);
   if(download) doc.save(fname);
   return doc;
+}
+/* ============ PRESUPUESTOS ============ */
+let quoteEditingId=null;
+function quoteFileName(q){
+  const num=(q.number||"").trim() || "SN";
+  return fnameSafe(brandPrefix()+"_PRESUPUESTO_"+yy(q.date)+"_"+num)+".pdf";
+}
+function suggestQuoteNumber(){
+  let best=null, bestN=-1;
+  DB.quotes.forEach(q=>{
+    const m=String(q.number||"").match(/^(.*?)(\d+)\s*$/);
+    if(!m) return;
+    const n=parseInt(m[2],10);
+    if(!isNaN(n) && n>bestN){ bestN=n; best=m; }
+  });
+  if(!best) return "P-0001";
+  return best[1]+String(bestN+1).padStart(best[2].length,"0");
+}
+function openQuoteForm(id){
+  quoteEditingId=id||null;
+  buildClientsIndex();
+  const q=id? DB.quotes.find(x=>x.id===id) : null;
+  const set=(k,v)=>{ document.getElementById(k).value=v; };
+  document.getElementById("quoteTitleH").textContent=q? "Editar presupuesto nº "+(q.number||"") : "Nuevo presupuesto";
+  set("q_num", q? (q.number||"") : suggestQuoteNumber());
+  set("q_date", q? q.date : new Date().toISOString().slice(0,10));
+  set("q_title", q? (q.title||"") : "");
+  set("q_cliName", q? (q.clientName||"") : "");
+  set("q_cliCif", q? (q.clientCif||"") : "");
+  set("q_cliStreet", q? (q.clientStreet||"") : "");
+  set("q_cliNumber", q? (q.clientNumber||"") : "");
+  set("q_cliCp", q? (q.clientCp||"") : "");
+  set("q_cliCity", q? (q.clientCity||"") : "");
+  set("q_cliCountry", q? (q.clientCountry||"") : "");
+  set("q_valid", q? (q.validity||"") : "30 días");
+  set("q_iva", q? String(q.ivaRate!=null?q.ivaRate:DB.settings.iva) : String(DB.settings.iva));
+  const box=document.getElementById("qItemsBox"); box.innerHTML="";
+  const items=q && q.items && q.items.length ? q.items : [{concept:"",price:""}];
+  items.forEach(it=>addQuoteItem(it.concept,it.price));
+  recalcQuote();
+  document.getElementById("quoteOverlay").classList.add("open");
+}
+function closeQuoteForm(){ document.getElementById("quoteOverlay").classList.remove("open"); }
+function onQuoteClient(v){
+  const c=CLIENTS_INDEX[normName(v)];
+  if(!c) return;
+  document.getElementById("q_cliCif").value=c.cif;
+  document.getElementById("q_cliStreet").value=c.street;
+  document.getElementById("q_cliNumber").value=c.number;
+  document.getElementById("q_cliCp").value=c.cp;
+  document.getElementById("q_cliCity").value=c.city;
+  document.getElementById("q_cliCountry").value=c.country;
+}
+function addQuoteItem(concept="",price=""){
+  const box=document.getElementById("qItemsBox");
+  const row=document.createElement("div"); row.className="item";
+  row.innerHTML=`<input class="ic" placeholder="Concepto" value="${escapeHtml(concept)}">
+    <input class="ip num" inputmode="decimal" placeholder="0,00" value="${price!==""&&price!=null?escapeHtml(String(price)):""}">
+    <button class="idel" title="Quitar" onclick="this.parentElement.remove();recalcQuote()">✕</button>`;
+  row.querySelectorAll("input").forEach(inp=>inp.addEventListener("input",recalcQuote));
+  box.appendChild(row);
+  recalcQuote();
+}
+function readQuoteItems(){
+  return [...document.querySelectorAll("#qItemsBox .item")].map(r=>({
+    concept:r.querySelector(".ic").value.trim(),
+    price:r.querySelector(".ip").value
+  })).filter(it=>it.concept!=="" || parseNum(it.price)!==0);
+}
+function quoteIvaRate(){
+  const v=document.getElementById("q_iva").value.trim();
+  return v===""? DB.settings.iva : parseNum(v);
+}
+function recalcQuote(){
+  const ivaR=quoteIvaRate();
+  const c=calc({items:readQuoteItems(),suplidos:[],ivaRate:ivaR,irpfRate:0});
+  document.getElementById("qTotals").innerHTML=`
+    <div class="tr"><span>Base imponible</span><span class="num">${eur(c.sub)}</span></div>
+    <div class="tr"><span>IVA (${ivaR}%)</span><span class="num">${eur(c.iva)}</span></div>
+    <div class="tr grand"><span>Total presupuesto</span><span class="num">${eur(c.total)}</span></div>`;
+}
+function quoteDoc(q){ return Object.assign({}, q, {suplidos:[], irpfRate:0}); }
+function saveQuote(thenPdf){
+  const v=k=>document.getElementById(k).value.trim();
+  const number=v("q_num"), date=document.getElementById("q_date").value;
+  if(!date){ toast("Indica la fecha"); return; }
+  const items=readQuoteItems();
+  if(!items.length){ toast("Añade al menos un concepto"); return; }
+  if(number){
+    const dup=DB.quotes.find(x=>x.id!==quoteEditingId && String(x.number||"").trim()===number);
+    if(dup && !confirm("Ya existe el presupuesto nº "+number+". ¿Guardar igualmente?")) return;
+  }
+  const data={ number, date, title:v("q_title"),
+    clientName:v("q_cliName").toUpperCase(), clientCif:v("q_cliCif"),
+    clientStreet:v("q_cliStreet"), clientNumber:v("q_cliNumber"), clientCp:v("q_cliCp"),
+    clientCity:v("q_cliCity"), clientCountry:v("q_cliCountry"),
+    validity:v("q_valid"), items, ivaRate:quoteIvaRate() };
+  let q;
+  if(quoteEditingId){ q=DB.quotes.find(x=>x.id===quoteEditingId); Object.assign(q,data); }
+  else { q={id:uid(),...data}; DB.quotes.push(q); }
+  save();
+  selYear=yearOf(q.date); selQuarter=null;
+  tblKind="quo"; tablePage=1;
+  render();
+  if(thenPdf) generatePdf(quoteDoc(q),true,"quote");
+  closeQuoteForm();
+  toast(thenPdf?"Presupuesto guardado · generando PDF…":"Presupuesto guardado");
+}
+function delQuote(id){
+  const q=DB.quotes.find(x=>x.id===id);
+  if(q && confirm("¿Eliminar el presupuesto nº "+(q.number||"")+(q.clientName?" de "+q.clientName:"")+"?")){
+    DB.quotes=DB.quotes.filter(x=>x.id!==id); save(); render(); toast("Presupuesto eliminado");
+  }
+}
+function downloadQuote(id){ const q=DB.quotes.find(x=>x.id===id); if(q) generatePdf(quoteDoc(q),true,"quote"); }
+function previewQuote(id){
+  const q=DB.quotes.find(x=>x.id===id); if(!q) return;
+  const doc=generatePdf(quoteDoc(q),false,"quote"); if(!doc) return;
+  openExpPdfViewer({name:quoteFileName(q), data:doc.output("datauristring")});
+}
+function renderQuoteTable(effYear, effQuarter, q){
+  const tw=document.getElementById("tableWrap");
+  const sp=document.getElementById("tableSpacer"); if(sp) sp.style.height="0px";
+  let rows;
+  if(q){
+    rows=DB.quotes.filter(x=>[x.number,x.clientName,x.title].join(" ").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").includes(q));
+    document.getElementById("filterInfo").innerHTML=`<span class="filterchip">${rows.length} resultado${rows.length===1?"":"s"} en todos los presupuestos <button onclick="clearSearch()" title="Limpiar búsqueda">✕</button></span>`;
+  } else {
+    rows=DB.quotes.filter(x=>yearOf(x.date)===effYear);
+    if(effQuarter) rows=rows.filter(x=>quarterOf(x.date)===effQuarter);
+    document.getElementById("filterInfo").innerHTML="";
+  }
+  rows=rows.slice().sort((a,b)=> b.date.localeCompare(a.date) || String(b.number).localeCompare(String(a.number)));
+  if(!rows.length){
+    tw.innerHTML=q
+      ? `<div class="empty"><h3>Sin resultados</h3><p>No hay presupuestos que coincidan con “${escapeHtml(searchQuery.trim())}”.</p></div>`
+      : `<div class="empty"><h3>Todavía no hay presupuestos aquí</h3><p>Crea tu primer presupuesto con el botón “Nuevo presupuesto”.</p></div>`;
+    return;
+  }
+  const ic={
+    ver:'<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/>',
+    dl:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/>',
+    ed:'<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+    del:'<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>'};
+  const btn=(t,f,i)=>`<button title="${t}" onclick="${f}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${i}</svg></button>`;
+  let html=`<table><colgroup><col style="width:9%"><col style="width:11%"><col style="width:19%"><col style="width:20%"><col style="width:10%"><col style="width:9%"><col style="width:10%"><col style="width:12%"></colgroup>
+    <thead><tr><th>Nº</th><th>Fecha</th><th>Cliente</th><th style="text-align:left">Título</th><th>Base</th><th>IVA</th><th>Total</th><th></th></tr></thead><tbody>`;
+  rows.forEach(x=>{
+    const c=calc(quoteDoc(x));
+    html+=`<tr style="cursor:pointer" onclick="if(!event.target.closest('.rowact'))openQuoteForm('${x.id}')">
+      <td style="text-align:left" class="fnum">${escapeHtml(x.number||'—')}</td>
+      <td style="text-align:left">${fmtShortDate(x.date)}</td>
+      <td class="cli" style="text-align:left;white-space:normal">${escapeHtml((x.clientName||'—').toUpperCase())}</td>
+      <td style="text-align:left;white-space:normal;color:var(--muted)">${escapeHtml(x.title||'—')}</td>
+      <td class="num">${eur(c.sub)}</td>
+      <td class="num">${eur(c.iva)}</td>
+      <td class="num" style="font-weight:700">${eur(c.total)}</td>
+      <td><div class="rowact">${btn("Vista previa","previewQuote('"+x.id+"')",ic.ver)}${btn("Descargar PDF","downloadQuote('"+x.id+"')",ic.dl)}${btn("Editar","openQuoteForm('"+x.id+"')",ic.ed)}${btn("Eliminar","delQuote('"+x.id+"')",ic.del)}</div></td>
+    </tr>`;
+  });
+  html+="</tbody></table>";
+  tw.innerHTML=html;
 }
 function brandPrefix(){ return (DB.settings.fileBrand||"ESTUDIO BOLÍVAR").trim(); }
 function fnameSafe(s){ return String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[\/\\:*?"<>|]/g,"-"); }
@@ -2675,6 +2923,7 @@ async function loadCloud(){
       DB.settings = Object.assign({}, DEFAULTS.settings, DB.settings||{});
       if(!Array.isArray(DB.invoices)) DB.invoices=[];
       if(!Array.isArray(DB.expenses)) DB.expenses=[];
+      if(!Array.isArray(DB.quotes)) DB.quotes=[];
       try{
         localStorage.setItem(LS_KEY, JSON.stringify(DB));
         localStorage.setItem(LS_KEY+"_synced", localTs);   // local == nube: sincronizado
